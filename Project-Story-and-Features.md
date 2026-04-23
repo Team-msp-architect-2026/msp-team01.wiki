@@ -1,49 +1,45 @@
-# 🏠 AutoOps Wiki
- 
-> 자연어로 AWS 인프라를 설계·배포함과 동시에, GCP 재해복구(DR) 환경이 자동으로 준비되는 멀티클라우드 자동화 플랫폼
+# 🎯 Project Story & Features
  
 ---
  
-## 프로젝트 개요
+## 기획 의도
  
-| 항목 | 내용 |
-|------|------|
-| 서비스명 | AutoOps |
-| 한 줄 정의 | 자연어 입력 → AWS 인프라 자동 배포 → GCP DR 자동 준비 |
-| 목표 RTO | 12분 이내 |
-| 목표 RPO | 3분 이내 |
-| 주요 리전 | AWS `us-west-2` / GCP `us-west1` |
+🚧 작성 예정
  
 ---
  
-## 팀 구성
+## 해결하는 문제
  
-| 이름 | 담당 모듈 | 주요 역할 |
-|------|-----------|-----------|
-| 김영찬 | CraftOps | DAG 엔진 · Gemini API · Terraform Runner |
-| 김태승 | MirrorOps | 리소스 감지 · 룰 매핑 · DR Package · Bedrock |
+| 문제 | 현황 | AutoOps 해결 방안 |
+|------|------|-------------------|
+| 인프라 구축 병목 | 요청~배포 평균 5~7일 | 🚧 |
+| 반복적인 수동 IaC 작성 | 매번 Terraform 처음부터 작성 | 🚧 |
+| 방치되는 DR | 비용·복잡도로 항상 후순위 | 🚧 |
  
 ---
  
-## Wiki 구성 안내
+## 9단계 사용자 여정
  
-### 프로젝트 이해
-- [🎯 Project Story & Features](Project-Story-and-Features) — 기획 의도와 서비스 전체 흐름
-- [🛠️ Tech Stack & Decisions](Tech-Stack-and-Decisions) — 기술 선정 이유와 대안 비교
-- [🏛️ Architecture](Architecture) — 시스템 아키텍처 및 모듈 연동 구조
-### 모듈 상세
-- [⚙️ CraftOps](CraftOps-Overview) — 인프라 프로비저닝 모듈
-- [🪞 MirrorOps](MirrorOps-Overview) — DR 자동화 모듈
-### 운영 및 협업
-- [🖥️ Infrastructure Setup](Infrastructure-Setup)
-- [🚀 CI/CD Pipeline](CI-CD-Pipeline)
-- [🤝 Collaboration Guide](Collaboration-Guide)
-- [📈 Scenario & Testing](Scenario-and-Testing)
-- [⚡ Performance & Cost](Performance-and-Cost)
-- [🔥 Troubleshooting](Troubleshooting)
-### 기록
-- [📝 Meetings & Feedback](Meetings-and-Feedback)
-- [🌟 Retrospective & Vision](Retrospective-and-Vision)
+| # | 단계 | 담당 |
+|---|------|------|
+| 1 | 자연어 프롬프트 입력 | CraftOps |
+| 2 | 의존성 기반 인프라 설계 | CraftOps |
+| 3 | Validation Loop | CraftOps |
+| 4 | AWS 인프라 자동 배포 | CraftOps |
+| 5 | AWS 인프라 자동 감지 | MirrorOps |
+| 6 | GCP 자동 매핑 + Terraform 생성 | MirrorOps |
+| 7 | DR Package 자동 구성 | MirrorOps |
+| 8 | 통합 대시보드 모니터링 | 공동 |
+| 9 | 페일오버 실행 | 공동 |
+ 
 ---
  
-> 마지막 업데이트: 🚧 작성 예정
+## 주요 기능 소개
+ 
+🚧 작성 예정
+ 
+---
+ 
+## 화면 구성
+ 
+🚧 작성 예정
