@@ -30,8 +30,11 @@ GitHub Actions 파이프라인 · Docker 플랫폼 주의사항 · 배포 흐름
 ### [📈 Scenario & Testing](Scenario-and-Testing)
 DR 시나리오 검증 · 페일오버 테스트 · RTO/RPO 측정 결과
  
-### [⚡ Performance & Cost](Performance-and-Cost)
-비용 산정 · 야간 중지 정책 · Warm Standby 절감률 · 개선 이력
+### [⚡ Performance Improvement](Performance-Improvement)
+성능 개선 이력 · 개선 전후 비교 · 측정 결과
+ 
+### [💰 Cost & Policy](Cost-and-Policy)
+비용 산정 · 야간 중지 정책 · Warm Standby 절감률
  
 ### [🔥 Troubleshooting](Troubleshooting)
 Partial Failure 대응 · 핵심 이슈 원인 분석 · 해결 과정
