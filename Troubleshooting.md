@@ -10,8 +10,9 @@ AutoOps 프로젝트 구축 과정에서 발생한 주요 기술 이슈와 해�
 |---|------|:------:|--------|
 | [Issue 1](#issue-1-로컬-환경-cross-account-iam-assumerole-실패) | 로컬 환경 Cross-Account IAM AssumeRole 실패 | 🟡 S3 | 2026-04-27 |
 | [Issue 2](#issue-2-checkov-실행-불가--fastapi-서버-기동-실패) | checkov 실행 불가 + FastAPI 서버 기동 실패 | 🟡 S3 | 2026-04-29 |
-| [Issue 3](#issue-3-회원가입-성공-후-로그인-불가) | 회원가입 성공 후 로그인 불가 | 🔴 S2 | 2026-05-07 |
-| [Issue 4](#issue-4-cloudfront-배포-후-전체-api-cors-차단) | CloudFront 배포 후 전체 API CORS 차단 | 🚨 S1 | 2026-05-07 |
+| [Issue 3](#issue-3-프론트엔드-배포-방식-전환-s3--ecs-fargate) | 프론트엔드 배포 방식 전환 (S3 → ECS Fargate) | 🔴 S2 | 2026-05-08 |
+| [Issue 4](#issue-4-회원가입-성공-후-로그인-불가) | 회원가입 성공 후 로그인 불가 | 🔴 S2 | 2026-05-07 |
+| [Issue 5](#issue-5-cloudfront-배포-후-전체-api-cors-차단) | CloudFront 배포 후 전체 API CORS 차단 | 🚨 S1 | 2026-05-07 |
 
 > **심각도 기준** 🚨 S1 전체 서비스 차단 · 🔴 S2 주요 기능 차단 · 🟡 S3 경미/우회 가능
 
@@ -181,7 +182,105 @@ class Settings(BaseSettings):
 
 ---
 
-## Issue 3. 회원가입 성공 후 로그인 불가
+## Issue 3. 프론트엔드 배포 방식 전환 (S3 → ECS Fargate)
+
+> 📝 관련 회의록: [2026-05-08 회의](Meetings-and-Feedback#2026-05-08-회의)
+
+### 🛑 증상
+
+Epic 8 §6 프론트엔드 배포 단계에서 Next.js 빌드 실패. `output: 'export'` 설정 후 `npm run build` 시 아래 에러 반복 발생.
+
+```
+Error: Page "/projects/[id]/deploy" is missing "generateStaticParams()"
+so it cannot be used with "output: export" config.
+```
+
+### 🕵️ 원인
+
+Next.js 16.2.4 + Turbopack 환경에서 **`output: 'export'` + dynamic route + `'use client'`** 조합의 근본적인 충돌.
+
+`output: 'export'`는 모든 dynamic route에 `generateStaticParams()` 함수가 있어야 정적 파일을 생성할 수 있다. 그런데 AutoOps 프론트엔드의 모든 dynamic route 페이지(`/projects/[id]/*`)가 `'use client'`로 작성되어 있어 `generateStaticParams()`를 직접 export할 수 없다.
+
+**시도한 해결책들과 실패 원인:**
+
+| 시도 | 내용 | 결과 |
+|------|------|------|
+| 1 | `page.tsx`에 `generateStaticParams` 직접 추가 | `'use client'` + `generateStaticParams` export 불가 → 빌드 에러 |
+| 2 | 서버 컴포넌트 래퍼 분리 (`page.tsx` + `PageClient.tsx`) | Turbopack이 서버 컴포넌트의 `generateStaticParams` 미인식 버그 |
+| 3 | `app/projects/[id]/layout.tsx`에 `generateStaticParams` 추가 | Next.js 16 Turbopack에서 layout → child page cascade 미작동 |
+| 4 | `dynamicParams = false` 추가 | 동일 문제 지속 |
+| 5 | Turbopack 비활성화 시도 | `--no-turbopack` 옵션 없음, `TURBOPACK=0` 환경변수 미작동 |
+
+### 🕵️ 근본 원인
+
+**Next.js 16.2.4 Turbopack 버그**: 서버 컴포넌트 래퍼가 `'use client'` 컴포넌트를 import할 때 `generateStaticParams`를 인식하지 못하는 버그. Next.js 공식 GitHub에도 유사 이슈 등록되어 있으나 미해결 상태.
+
+### 🏗️ 해결 — 배포 방식 전환
+
+팀 회의(2026-05-08)를 통해 S3 Static Export 방식을 포기하고 **ECS Fargate 서버 방식**으로 전환 결정.
+
+**아키텍처 변경:**
+
+```
+변경 전
+브라우저 → CloudFront → S3 (정적 파일)
+
+변경 후
+브라우저 → CloudFront → 프론트엔드 ALB → ECS Fargate (Next.js :3000)
+                       백엔드 API    → 백엔드 ALB    → ECS Fargate (FastAPI :8000)
+```
+
+**`next.config.ts` 변경:**
+
+```typescript
+// 변경 전
+const nextConfig: NextConfig = {
+  output: 'export',
+  trailingSlash: true,
+  images: { unoptimized: true },
+}
+
+// 변경 후
+const nextConfig: NextConfig = {
+  output: 'standalone',
+}
+```
+
+**`frontend/Dockerfile` 신규 작성:**
+
+```dockerfile
+FROM node:20.11.0-alpine AS base
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+
+FROM base AS builder
+COPY . .
+RUN npm run build
+
+FROM node:20.11.0-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+COPY --from=builder /app/public ./public
+EXPOSE 3000
+ENV PORT 3000
+ENV HOSTNAME "0.0.0.0"
+CMD ["node", "server.js"]
+```
+
+이후 ECR 이미지 빌드 → `autoops-frontend-alb` 생성 → ECS Service 배포 → CloudFront 오리진 교체 순서로 진행.
+
+### 💡 교훈
+
+- **Next.js + S3 Static Export의 제약:** `'use client'` 기반의 SPA는 `output: 'export'` 사용 시 dynamic route마다 `generateStaticParams`가 필요하다. 프로젝트 초기 설계 시 배포 방식(Static Export vs Server)을 먼저 결정하고 라우트 구조를 잡는 것이 중요하다.
+- **Turbopack 안정성:** Next.js 16 Turbopack은 아직 일부 엣지 케이스에서 버그가 있다. 프로덕션 배포에는 Webpack 빌드를 병행 검토하는 것을 권장한다.
+- **ECS 방식의 장점:** Dynamic route 제약 없음, SSR/SSG 혼용 가능, 서버 사이드 환경변수 주입이 용이하다.
+
+---
+
+## Issue 4. 회원가입 성공 후 로그인 불가
 
 ### 🛑 증상
 
@@ -246,7 +345,7 @@ Cognito `admin_*` API는 일반 사용자 API와 달리 IAM 권한이 별도로 
 
 ---
 
-## Issue 4. CloudFront 배포 후 전체 API CORS 차단
+## Issue 5. CloudFront 배포 후 전체 API CORS 차단
 
 ### 🛑 증상
 
