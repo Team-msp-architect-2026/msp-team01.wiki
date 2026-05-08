@@ -184,7 +184,7 @@ class Settings(BaseSettings):
 
 ## Issue 3. 프론트엔드 배포 방식 전환 (S3 → ECS Fargate)
 
-> 📝 관련 회의록: [2026-05-08 회의](Meetings-and-Feedback#2026-05-08-회의)
+> 📝 관련 회의록: [2026-05-07 회의](https://github.com/Team-msp-architect-2026/msp-team01/wiki/Meetings-and-Feedback#2026-05-07-회의)
 
 ### 🛑 증상
 
