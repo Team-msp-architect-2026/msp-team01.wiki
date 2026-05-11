@@ -25,7 +25,7 @@
 
 ---
 
-## 1. 프론트엔드 (Frontend) - 담당: 김영찬, 김태승
+## 1. 프론트엔드 (Frontend)
 
 ### ⚛️ React + TypeScript + Tailwind CSS + shadcn/ui
 * **🛑 직면한 문제:** 인프라 설정 위저드와 DR 대시보드 등 복잡한 상태 관리가 필요한 UI를 일관성 있게 구현하고, 개발 속도를 극대화해야 했습니다.
@@ -36,7 +36,7 @@
 
 ---
 
-## 2. 백엔드 및 AI (Backend & AI) - 담당: 김영찬, 김태승
+## 2. 백엔드 및 AI (Backend & AI)
 
 ### 🐍 Python + FastAPI
 * **🛑 직면한 문제:** Terraform apply 로그를 실시간으로 스트리밍하기 위한 WebSocket 지원이 필수적이었으며, 비동기 처리가 많은 AI 호출 및 리소스 감지 파이프라인의 성능 최적화가 필요했습니다.
@@ -52,7 +52,7 @@
 
 ---
 
-## 3. 데이터베이스 및 메시징 (Database & Messaging) - 담당: 공동
+## 3. 데이터베이스 및 메시징 (Database & Messaging)
 
 ### 💾 RDS PostgreSQL & DynamoDB
 * **🛑 직면한 문제:** 서비스의 메인 데이터(배포 이력, 리소스 인벤토리 등)를 위한 안정적인 RDBMS와 Terraform State의 동시성 제어를 위한 Lock 저장소가 각각 필요했습니다.
@@ -68,7 +68,7 @@
 
 ---
 
-## 4. 인프라 및 보안 (Infrastructure & Security) - 담당: 공동
+## 4. 인프라 및 보안 (Infrastructure & Security)
 
 ### 🏗️ Ephemeral ECS Task (Terraform Runner)
 * **🛑 직면한 문제:** 백엔드 서버에서 직접 Terraform을 실행할 경우 환경 오염 및 리소스 부족 문제가 발생할 수 있었습니다.
