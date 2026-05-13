@@ -29,7 +29,8 @@
 
 ### ⚛️ React + TypeScript + Tailwind CSS + shadcn/ui
 * **🛑 직면한 문제:** 인프라 설정 위저드와 DR 대시보드 등 복잡한 상태 관리가 필요한 UI를 일관성 있게 구현하고, 개발 속도를 극대화해야 했습니다.
-* **⚖️ 대안 비교:** * 스타일링: Vanilla CSS vs **Tailwind CSS(유틸리티 클래스 기반의 빠른 생산성)**
+* **⚖️ 대안 비교:**
+  * 스타일링: Vanilla CSS vs **Tailwind CSS(유틸리티 클래스 기반의 빠른 생산성)**
   * UI 컴포넌트: 직접 구현 vs **shadcn/ui(커스터마이징이 자유롭고 Radix UI 기반의 접근성 확보)**
 * **🎯 의사결정:** 다크 테마(Dark Theme) 적용과 심플한 레이아웃 구성을 위해 `shadcn/ui`를 전면 채택하고, 타입 안정성을 위해 `TypeScript`를 결합했습니다.
 * **💎 창출 가치:** **"복잡한 인프라 의존성 그래프와 실시간 로그 스트리밍을 사용자에게 직관적이고 깔끔한 다크모드 UI로 제공"**
@@ -56,7 +57,8 @@
 
 ### 💾 RDS PostgreSQL & DynamoDB
 * **🛑 직면한 문제:** 서비스의 메인 데이터(배포 이력, 리소스 인벤토리 등)를 위한 안정적인 RDBMS와 Terraform State의 동시성 제어를 위한 Lock 저장소가 각각 필요했습니다.
-* **⚖️ 대안 비교:** * 메인 DB: MySQL(Phase 2 예정) vs **PostgreSQL(MVP 채택, JSON 데이터 처리 및 확장성 우수)**
+* **⚖️ 대안 비교:**
+  * 메인 DB: MySQL(Phase 2 예정) vs **PostgreSQL(MVP 채택, JSON 데이터 처리 및 확장성 우수)**
   * Lock 관리: Redis vs **DynamoDB(AWS 관리형, 비용 효율성, Terraform 백엔드 표준)**
 * **🎯 의사결정:** 서비스 데이터는 `RDS PostgreSQL`에 통합 관리하고, Terraform State Lock은 `DynamoDB`로 격리하여 운영 안정성을 확보했습니다.
 * **💎 창출 가치:** **"동시 배포 시 발생할 수 있는 인프라 상태 충돌을 원천 차단하고, 모든 배포 이력을 안전하게 보존"**
