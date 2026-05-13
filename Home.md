@@ -40,7 +40,7 @@
 * **[Collaboration Guide](Collaboration-Guide):** 팀원별 개발 환경 설정(Mac/WSL2), Alembic을 활용한 DB 마이그레이션 협업 규칙 등 팀의 효율적인 개발 프로세스를 기록합니다.
 
 ### 📈 검증 및 최적화 (Testing & Optimization)
-* **[Scenario & Testing](Scenario-and-Testing):** 재해 상황을 가정한 페일오버 시나리오와 시뮬레이션 모드 vs Actual 모드 비교를 통해 목표 RTO(12분)와 RPO(3분)를 검증한 결과입니다.
+* **[Scenario & Testing](Scenario-and-Testing):** 재해 상황을 가정한 페일오버 시나리오와 시뮬레이션 모드 vs Actual 모드 비교 결과를 검증한 내용입니다.
 * **[Performance Improvement](Performance-Improvement):** 시스템의 병목을 진단하고 리소스 프로비저닝 속도 및 데이터 동기화 효율을 개선한 엔지니어링 기록입니다.
 * **[Cost & Policy](Cost-and-Policy):** Infracost 기반의 비용 예측과 Warm Standby 전략을 통한 90% 이상의 비용 절감 근거, 그리고 야간 중지 운영 정책을 다룹니다.
 
