@@ -100,6 +100,83 @@
 | 김태승 | Epic 8 MD §6 전면 수정 (S3 → ECS 방식 반영) | Epic 8 §6 내 |
 | 김영찬, 김태승 | `infra/stop.sh` / `infra/start.sh` 프론트엔드 ECS 라인 추가 | Epic 8 §6 내 |
 
+---
+
+### 2026-05-26 회의
+**시간**: 09:00 ~ 11:00
+**참석**: 김영찬, 김태승
+**안건**:
+- 운영 코어 기능 정의서 초안 검토 및 방향 확정
+- 5/19 멘토링 피드백 반영 방안 논의
+
+**논의 내용**:
+
+**🔍 운영 코어 기능 목록 확정**
+
+| # | 기능 | 우선순위 | 결정 내용 |
+|---|------|---------|---------|
+| 0 | 기존 인프라 온보딩 | 🔴 Must | Scan-Only 방식으로 확정 |
+| 1 | Configuration Drift 감지 + 롤백 | 🔴 Must | EventBridge 이벤트 기반으로 확정 |
+| 2 | Audit Log (3-레이어) | 🔴 Must | Python 규칙 기반 + Bedrock fallback |
+| 3 | 리소스 그룹 모니터링 대시보드 | 🟡 Should | Phase 3 진행 |
+| 4 | Prometheus + Grafana 헬스 모니터링 | 🟡 Should | Phase 3 진행 |
+| 5 | 아키텍처 다이어그램 자동 생성 | 🟡 Should | Bedrock으로 확정 |
+
+**🗣️ 주요 설계 결정사항**
+
+**① 온보딩 방식 — Scan-Only 채택 (terraform import 채택 X)**
+- terraform import를 사용하면 HCL 파일도 별도 생성해야 하며, 리소스 간 참조 관계 해석, 타입별 import 식별자 차이 등 복잡도가 너무 높음
+- Scan-Only: AWS Config + boto3로 현재 상태를 읽어 `resource_baselines` 테이블에 저장하는 방식
+- 기존 콘솔 배포 리소스도 동일하게 감지 가능 (생성 방법과 무관)
+- CraftOps 프로젝트: Terraform State 존재 → 자동 롤백 가능
+- 온보딩 프로젝트: Terraform State 없음 → Drift 변경 내용 Slack 알림만
+
+**② Drift 감지 방식 — EventBridge 이벤트 기반 (폴링 제거)**
+- 폴링 방식(30분)은 비용 발생 + 딜레이 문제
+- AWS Config 변경 감지 → EventBridge 즉시 이벤트 발행 → SQS → FastAPI Worker
+- 실제 감지 딜레이: 변경 후 최대 10분 이내
+- MirrorOps 기존 SQS 큐와 혼용 불가 → `autoops-drift-events` 큐 별도 신규 생성 결정
+
+**③ Drift 실시간 대시보드 알림 — 기존 WebSocket 재활용**
+- 신규 WebSocket 채널 추가 없이 기존 `/ws/events/{project_id}`에 `drift_detected` 이벤트 타입 추가
+- 대시보드 폴링 방식 사용하지 않음
+
+**⑤ 다이어그램 생성 AI — Bedrock 채택 **
+- 기존 `bedrock_client.py` (MirrorOps)에 메서드 추가하는 방식으로 재활용
+
+**⑥ Audit Log 생성 방식 확정**
+- 레이어 1, 3: Python 템플릿 기반 (AI 불필요)
+- 레이어 2 (CloudTrail 변경 이력): Python 규칙 기반 + 미지원 이벤트만 Bedrock fallback
+- Slack remediation 명령어 가이드 제거 → 변경 내용 알림만 전송
+
+**🔍 문서 검토 중 발견된 수정 필요 항목**
+
+| # | 항목 | 문제 | 결정 |
+|---|------|------|------|
+| 1 | Grafana iframe 보안 | `allow_embedding = true` + 익명 접근 허용 시 외부 노출 위험 | ALB SG를 백엔드 ECS Task SG에서만 허용하도록 명시 |
+| 2 | Drift Worker SQS 큐 | MirrorOps 기존 큐 혼용 시 이벤트 충돌 | `autoops-drift-events` 신규 생성으로 명시 |
+| 3 | Audit Log `user_id` 컬럼 | `actor VARCHAR`만으로는 `users` 테이블 JOIN 불가 | `user_id UUID REFERENCES users` nullable 컬럼 추가 |
+| 4 | WebSocket Drift 처리 방식 | 대시보드 실시간 표시 방법 미정 | 기존 채널에 `drift_detected` 이벤트 타입 추가 |
+| 5 | Phase 1 FE 범위 | 기존 파일 수정 범위 불명확 | 신규 페이지 파일명 명시, dashboard는 최소 수정 |
+
+**🗣️ 경쟁 솔루션 비교 분석 논의**
+
+- Terraform Cloud Drift 감지 한계: State에 등록된 리소스만 감지 가능, Standard 플랜($0.47/리소스/월) 이상 필요
+- Datadog은 단순 메트릭 도구가 아님. Cloud Security Management(CSPM) 모듈로 설정 오류 감지 + CloudTrail Audit Log 기능 보유. 단 감지 후 자동 롤백 불가
+- WhaTap, Moncat: 서버 성능 메트릭 + 가용성 모니터링 중심. 인프라 설정 변경 감지 기능 없음
+- AutoOps 차별점: 감지 → Slack 승인 → terraform apply 자동 롤백까지 하나의 파이프라인. 인프라 배포(CraftOps) + DR 자동화(MirrorOps) + 운영 거버넌스를 단일 플랫폼에서 처리
+
+**액션 아이템**:
+
+| 항목 | 기한 |
+|------|------|
+| 운영 코어 기능 정의서 최종본 완성 | 5/26 내 |
+| 5/19 멘토링 피드백 문서 작성 | 5/26 내 |
+| AWS 인프라 설정 (EventBridge Rule, `autoops-drift-events` SQS 큐 신규 생성) | Phase 1 착수 전 |
+| `runner.py` — `spawn_task(mode="rollback")` 추가 | Phase 1 내 |
+| `detector.py` — `scan_all()` 메서드 추가 | Phase 1 내 |
+
+---
 
 ## 피드백
 
@@ -170,3 +247,131 @@
      - 내용: DORA 법안이 요구하는 ICT 제3자 리스크 집중화 방지 및 운영 복원력 확보에 대한 글로벌 규제 기준 설명.
   4. [DORA 복원력 법에 따른 데이터 보안 규정 준수 (Thales 레포트)](https://cpl.thalesgroup.com/ko/compliance/emea/data-security-compliance-dora-resilience-act)
      - 내용: 특정 제공업체 과잉 의존 시 발생하는 리스크 통제 실패 문제와 규정 위반 시 부과되는 막대한 과태료 등 컴플라이언스 분석.
+
+---
+
+**일시**: 2026-05-19
+
+**멘토**: 메가존 트레이너분들
+
+**🗣️ 주요 피드백 및 대응 방향**
+
+#### 1. 🛡️ 보안 스캔 기능의 차별성
+- **피드백**: "파이프라인에 포함된 tfsec + checkov 보안 스캔 기능이 타 서비스 대비 확실한 장점인지 입증이 필요하다. Terraform Cloud 등에도 보안 스캔 및 비용 예측 자동화 기능이 존재한다."
+- **대응**:
+  - 보안 스캔 단독을 차별점으로 주장하지 않음. **Validation Loop 4단계 파이프라인 전체**를 차별점으로 재포지셔닝.
+  - AI(Gemini)는 속도를 높이는 역할에 그치고, 정확성은 공식 도구 4개가 교차 검증.
+  - 배포 전 Validation Loop + 배포 후 **Drift 감지 + Audit Log**로 보안 커버리지를 운영 전반으로 확장.
+
+  | 단계 | 도구 | 역할 |
+  |------|------|------|
+  | ① | terraform validate | 문법·의존성 오류 자동 검증. Self-Correction 최대 3회 |
+  | ② | tfsec + checkov | CIS Benchmark 기반 이중 보안 스캔. CRITICAL 시 배포 차단 |
+  | ③ | Infracost | AWS 공식 요금 기반 월 예상 비용 표시 |
+  | ④ | terraform plan | 생성될 리소스 전체 사전 확인 |
+
+#### 2. 🎯 타깃 고객(핀테크) 핏 검증
+- **피드백**: "핀테크 스타트업이라는 타깃 설정 시, 이들이 겪는 실제 인프라 운영 환경과 AutoOps의 효용성이 일치하는지 의문이다. 핀테크 기업은 전문 인프라 엔지니어를 보유하고 있을 가능성이 크고, RPO는 제로 타임이어야 한다."
+- **대응**:
+  - 타깃을 **핀테크 규제 타깃 → AWS 기반 B2B 스타트업**으로 완전 재정의.
+  - 두 층위 구조로 전체 기능을 자연스럽게 커버.
+
+  | 층위 | 대상 | 규모 | 핵심 니즈 | 활용 기능 |
+  |------|------|------|---------|---------|
+  | 1층 | 인프라 전담 없는 초기 스타트업 | 3~10명 | 배포 자동화 + DR | CraftOps + MirrorOps + 운영 코어 |
+  | 2층 | 거버넌스 부재 성장 스타트업 | 15~50명 | 변경 감지 + 감사 | 운영 코어 중심 |
+
+  - RPO: "허황된 실시간 동기화보다 확실한 인프라 재건(RTO 15분)"으로 명시. 실시간 CDC 기반 RPO 최소화는 v3 로드맵으로 분리.
+  - 핵심 시나리오를 **Lumos사 1막(초기) → 2막(성장)**으로 구성.
+
+#### 3. ⚖️ 경쟁 솔루션 비교
+- **피드백**: "기업들이 실제 현업에서 많이 사용하는 Terraform Cloud, Terraform Enterprise와 AutoOps 간의 비교 분석 결과가 필요하다."
+- **대응**: 실제 요금 및 기능 데이터 기반으로 두 카테고리를 분리하여 비교.
+
+  **Terraform Cloud vs AutoOps**
+
+  | 항목 | Terraform Cloud | AutoOps |
+  |------|----------------|---------|
+  | Drift 감지 대상 | Terraform State 등록 리소스만 | AWS Config 기반 전체 리소스 |
+  | 콘솔 직접 생성 리소스 감지 | ❌ | ✅ |
+  | Drift 자동 롤백 | ❌ 수동 조치 | ✅ CRITICAL 시 Slack 승인 → terraform apply |
+  | 기존 인프라 온보딩 | terraform import 수동 | Scan-Only 즉시 편입 |
+  | 자연어 인프라 배포 | ❌ HCL 직접 작성 | ✅ 자연어 → HCL 자동 생성 |
+  | 멀티클라우드 DR 자동화 | ❌ | ✅ MirrorOps |
+  | 가격 (Drift 포함) | $0.47/리소스/월 이상 | 자체 운영 |
+
+  **모니터링·APM 도구 vs AutoOps**
+
+  Datadog은 Cloud Security Management(CSPM) 모듈을 통해 설정 오류 감지와 CloudTrail Audit Log 기능을 보유하고 있어 일부 영역이 겹친다. 단, 감지 후 자동 롤백은 불가하며 인프라 배포·DR 기능이 없다.
+
+  | 항목 | Datadog CSM | WhaTap | Moncat | AutoOps |
+  |------|------------|--------|--------|---------|
+  | 메트릭 모니터링 | ✅ | ✅ | ✅ | △ Phase 3 |
+  | 설정 오류 감지 (CSPM) | ✅ 별도 과금 | ❌ | ❌ | ✅ |
+  | Audit Log | ✅ CloudTrail 연동 | ❌ | ❌ | ✅ 가공 형태 |
+  | Drift 자동 롤백 | ❌ 알림만 | ❌ | ❌ | ✅ |
+  | 인프라 자동 배포 | ❌ | ❌ | ❌ | ✅ CraftOps |
+  | 멀티클라우드 DR | ❌ | ❌ | ❌ | ✅ MirrorOps |
+  | 가격 | $15/호스트/월 + CSM 별도 | $20/월~ | - | 자체 운영 |
+
+#### 4. 🔒 시스템 안정성 및 감사(Audit) 기능 강화
+- **피드백**: "너무 자동화 기능 자체에만 매몰되지 말고, 보안 처리·감사 로그·운영의 편의성 등 엔터프라이즈급 관리 기능이 어떻게 구성되어 있는지 보여줘야 한다. Validation 차단 시 어떤 문제로 차단되었는지 정확한 사유와 기록이 남는 것이 중요하다."
+- **대응**: **운영 코어 기능 정의서** 전체가 이 이슈에 대한 직접 대응.
+
+  **① Configuration Drift 감지 + 자동 롤백**
+  - AWS Config 변경 감지 → EventBridge 이벤트 발행 (최대 10분 이내) → SQS → FastAPI Worker → Baseline 비교 → 심각도 분류
+  - CraftOps 배포 프로젝트: CRITICAL 거부 → terraform apply 자동 롤백
+  - 온보딩 프로젝트: 변경 내용 Slack 알림만
+
+  **② Audit Log — 3-레이어 구조**
+  - 레이어 1: AutoOps 플랫폼 행위 (배포, 온보딩, 페일오버, Drift 승인/거부)
+  - 레이어 2: 고객 AWS 계정 변경 이력 (CloudTrail → 사람이 읽을 수 있는 형태로 가공)
+  - 레이어 3: Validation 차단 이력 (tfsec/checkov CRITICAL 차단 사유 전체 기록)
+
+#### 5. 🗺️ 향후 로드맵(v2, v3) 구체화
+- **피드백**: "현재의 AutoOps를 넘어, v2 또는 v3 버전에서는 구체적으로 어떤 기능들이 추가될 것인지 방향성이 제시되어야 한다."
+- **대응**: 운영 코어 기능 정의서를 v2 로드맵으로 구체화.
+
+  ```
+  v1 (완료, Epic 1~9)
+    CraftOps — 자연어 → AWS 16개 리소스 자동 배포
+    MirrorOps — 배포 완료 즉시 GCP DR Package 자동 생성
+
+  v2 (진행 중, 운영 코어)
+    Phase 1:   기존 인프라 온보딩 + Drift 감지 + 자동 롤백
+    Phase 2:   Audit Log 3-레이어
+    Phase 3: 리소스 그룹 모니터링 대시보드 + Prometheus + Grafana
+    Phase 4: 아키텍처 다이어그램 자동 생성 (Bedrock + mermaid.js)
+
+  v3 (예정)
+    실시간 CDC 기반 RPO 최소화
+  ```
+
+**✅ 액션 아이템**
+
+| 카테고리 | 항목 | 기한 |
+|---------|------|------|
+| 포지셔닝 | 타깃을 B2B 스타트업 2-레이어로 기획서 전면 수정 | 즉시 |
+| 포지셔닝 | Lumos사 1막→2막 시나리오로 기획서 통일 | 즉시 |
+| 경쟁 분석 | Terraform Cloud 실제 요금·기능 기반 비교표 작성 | 즉시 |
+| 경쟁 분석 | Datadog CSPM 포함 모니터링 도구 비교표 작성 | 즉시 |
+| 기능 정의 | 운영 코어 기능 정의서 작성 (Drift 감지, Audit Log, 모니터링) | 5/26 내 |
+| 로드맵 | v1 → v2(Phase 1~4) → v3 로드맵 기획서 반영 | 5/26 내 |
+
+**🔗 핵심 논거: 참고 자료**
+
+- **Terraform Cloud 요금 및 기능**
+  1. [HCP Terraform 가격 정책 (env0, 2026)](https://www.env0.com/blog/terraform-cloud)
+     - 내용: Free → Essentials($0.10) → Standard($0.47) → Premium($0.99) 티어별 기능 비교. Drift 감지는 Standard 이상 필요.
+  2. [Terraform Cloud Drift 감지 한계 (DistantJob, 2025)](https://distantjob.com/blog/terraform-drift-detection/)
+     - 내용: Terraform Cloud의 Drift 감지는 State 파일에 등록된 리소스만 대상. 콘솔에서 직접 생성한 리소스는 감지 불가.
+  3. [Terraform Cloud Drift 감지 플랜 요구사항 (Spacelift, 2026)](https://spacelift.io/blog/terraform-cloud-drift-detection)
+     - 내용: Drift 감지 활성화를 위해 Standard 플랜 이상 필요. 감지 방식은 terraform plan 주기적 실행.
+
+- **모니터링·APM 도구**
+  1. [Datadog 공식 가격 (datadoghq.com)](https://www.datadoghq.com/pricing/)
+     - 내용: APM 단독 $36/호스트/월. CSM(CSPM 포함)은 별도 과금.
+  2. [WhaTap 2025 Gartner Market Guide 선정 (Yahoo Finance, 2025)](https://finance.yahoo.com/news/whatap-named-representative-vendor-2025-000000689.html)
+     - 내용: 한국 기업 유일 선정. 서버·Kubernetes·네트워크 성능 모니터링 중심.
+  3. [Moncat Cloud 공식](http://www.youhost.co.kr/main/cloud.php)
+     - 내용: 웹사이트 품질 + 시스템 장애감지 모니터링. 250개 이상 웹사이트, 1,700대 이상 서버 운영.
