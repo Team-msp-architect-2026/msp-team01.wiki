@@ -372,6 +372,6 @@
   1. [Datadog 공식 가격 (datadoghq.com)](https://www.datadoghq.com/pricing/)
      - 내용: APM 단독 $36/호스트/월. CSM(CSPM 포함)은 별도 과금.
   2. [WhaTap 2025 Gartner Market Guide 선정 (Yahoo Finance, 2025)](https://finance.yahoo.com/news/whatap-named-representative-vendor-2025-000000689.html)
-     - 내용: 한국 기업 유일 선정. 서버·Kubernetes·네트워크 성능 모니터링 중심.
+     - 내용: 서버·Kubernetes·네트워크 성능 모니터링.
   3. [Moncat Cloud 공식](http://www.youhost.co.kr/main/cloud.php)
      - 내용: 웹사이트 품질 + 시스템 장애감지 모니터링. 250개 이상 웹사이트, 1,700대 이상 서버 운영.
