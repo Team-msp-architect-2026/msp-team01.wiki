@@ -4,26 +4,7 @@
  
 ## 전체 시스템 흐름도
  
-```
-[사용자 — 브라우저]
-        │ HTTPS
-        ▼
-[S3 + CloudFront — React SPA]
-        │ REST API / WebSocket
-        ▼
-[ALB → ECS Fargate — FastAPI]
-  비즈니스 로직 · AI 호출 · Runner 오케스트레이션
-        │
-   ┌────┴──────────────────────────┐
-   ▼                               ▼
-[CraftOps]                    [MirrorOps]
-Ephemeral ECS Task            AWS Config + boto3
- → terraform init              → 리소스 감지
- → Validation Loop 4단계       → 룰 기반 매핑
- → terraform apply             → Bedrock 보완
- → CloudWatch 스트리밍         → GCP Terraform 생성
- → EventBridge 이벤트 발행     → DR Package → S3
-```
+<img width="1081" height="1089" alt="제목 없는 다이어그램 drawio-2" src="https://github.com/user-attachments/assets/7c02049d-d5bd-416e-b319-50685c508cc9" />
  
 ---
  
