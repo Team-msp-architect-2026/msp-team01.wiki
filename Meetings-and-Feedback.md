@@ -141,7 +141,7 @@
 - 신규 WebSocket 채널 추가 없이 기존 `/ws/events/{project_id}`에 `drift_detected` 이벤트 타입 추가
 - 대시보드 폴링 방식 사용하지 않음
 
-**⑤ 다이어그램 생성 AI — Bedrock 채택 **
+**⑤ 다이어그램 생성 AI — Bedrock 채택**
 - 기존 `bedrock_client.py` (MirrorOps)에 메서드 추가하는 방식으로 재활용
 
 **⑥ Audit Log 생성 방식 확정**
