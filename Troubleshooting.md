@@ -13,7 +13,7 @@ AutoOps 프로젝트 구축 과정에서 발생한 주요 기술 이슈와 해�
 | [Issue 3](#issue-3-프론트엔드-배포-방식-전환-s3--ecs-fargate) | 프론트엔드 배포 방식 전환 (S3 → ECS Fargate) | 🔴 S2 | 2026-05-08 |
 | [Issue 4](#issue-4-회원가입-성공-후-로그인-불가) | 회원가입 성공 후 로그인 불가 | 🔴 S2 | 2026-05-07 |
 | [Issue 5](#issue-5-cloudfront-배포-후-전체-api-cors-차단) | CloudFront 배포 후 전체 API CORS 차단 | 🚨 S1 | 2026-05-07 |
-| [Issue 6](https://github.com/Team-msp-architect-2026/msp-team01/wiki/Troubleshooting/_edit#issue-6-gcp-%EC%BB%AC%EB%9F%BC-%EC%B6%94%EA%B0%80-%ED%9B%84-rds-%EB%AF%B8%EB%B0%98%EC%98%81%EC%9C%BC%EB%A1%9C-%EC%9A%B4%EC%98%81-500-%EC%97%90%EB%9F%AC) | GCP 컬럼 추가 후 RDS 미반영으로 운영 500 에러 | 🚨 S1 | 2026-05-28 |
+| [Issue 6](https://github.com/Team-msp-architect-2026/msp-team01/wiki/Troubleshooting#issue-6-gcp-컬럼-추가-후-rds-미반영으로-운영-500-에러) | GCP 컬럼 추가 후 RDS 미반영으로 운영 500 에러 | 🚨 S1 | 2026-05-28 |
 
 > **심각도 기준** 🚨 S1 전체 서비스 차단 · 🔴 S2 주요 기능 차단 · 🟡 S3 경미/우회 가능
 
