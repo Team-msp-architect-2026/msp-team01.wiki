@@ -13,6 +13,7 @@ AutoOps 프로젝트 구축 과정에서 발생한 주요 기술 이슈와 해�
 | [Issue 3](#issue-3-프론트엔드-배포-방식-전환-s3--ecs-fargate) | 프론트엔드 배포 방식 전환 (S3 → ECS Fargate) | 🔴 S2 | 2026-05-08 |
 | [Issue 4](#issue-4-회원가입-성공-후-로그인-불가) | 회원가입 성공 후 로그인 불가 | 🔴 S2 | 2026-05-07 |
 | [Issue 5](#issue-5-cloudfront-배포-후-전체-api-cors-차단) | CloudFront 배포 후 전체 API CORS 차단 | 🚨 S1 | 2026-05-07 |
+| [Issue 6](https://github.com/Team-msp-architect-2026/msp-team01/wiki/Troubleshooting/_edit#issue-6-gcp-%EC%BB%AC%EB%9F%BC-%EC%B6%94%EA%B0%80-%ED%9B%84-rds-%EB%AF%B8%EB%B0%98%EC%98%81%EC%9C%BC%EB%A1%9C-%EC%9A%B4%EC%98%81-500-%EC%97%90%EB%9F%AC) | GCP 컬럼 추가 후 RDS 미반영으로 운영 500 에러 | 🚨 S1 | 2026-05-28 |
 
 > **심각도 기준** 🚨 S1 전체 서비스 차단 · 🔴 S2 주요 기능 차단 · 🟡 S3 경미/우회 가능
 
@@ -410,3 +411,54 @@ ECR 이미지 재빌드 → Task Definition 새 revision 등록 → ECS Service 
 CORS 허용 Origin을 코드에 하드코딩하면 새로운 배포 환경이 추가될 때마다 코드 수정과 재빌드가 필요합니다. 환경변수로 분리하면 Task Definition 업데이트만으로 대응할 수 있어 운영 유연성이 높아집니다.
 
 로컬 개발 완료 후 ECS 배포 전 **CORS 허용 도메인 확인을 배포 체크리스트에 포함**해두는 것을 권장합니다.
+
+---
+
+## Issue 6. GCP 컬럼 추가 후 RDS 미반영으로 운영 500 에러
+
+### 🛑 증상
+
+Epic 9 GCP Connection 작업 중 `project.py`에 GCP 컬럼 4개를 추가하고 ECR 빌드·ECS 배포 후 운영 대시보드에서 500 에러 발생. 로그인 후 프로젝트 목록 조회 자체가 불가능한 상태였습니다.
+
+```
+psycopg2.errors.UndefinedColumn: column projects.gcp_project_id does not exist
+LINE 1: ...projects.updated_at AS projects_updated_at, projects.gcp_p...
+```
+
+CloudWatch 로그에서 alembic 실행 흔적 없음. 서버는 정상 기동 상태.
+
+### 🕵️ 원인
+
+`backend/Dockerfile`의 CMD가 uvicorn만 직접 실행하도록 되어 있어 ECS 컨테이너 기동 시 `alembic upgrade head`가 실행되지 않았습니다.
+
+```dockerfile
+# 문제 코드
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+```
+
+로컬 postgres에서는 마이그레이션을 직접 실행하여 검증했지만, 운영 RDS는 VPC 내부에 있어 로컬에서 직접 접근이 불가능합니다. ECS 컨테이너가 기동될 때 alembic이 실행되지 않으면 RDS에는 마이그레이션이 반영되지 않습니다.
+
+결과적으로 서버 코드는 `gcp_project_id` 컬럼을 참조하는 최신 버전으로 실행되는데, RDS에는 해당 컬럼이 없어 모든 프로젝트 조회 요청에서 500 에러가 발생했습니다.
+
+### 🛠️ 해결
+
+Dockerfile CMD를 수정하여 컨테이너 기동 시 alembic이 먼저 실행되도록 변경 후 ECR 재빌드·ECS 재배포합니다.
+
+```dockerfile
+# 수정 후
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"]
+```
+
+배포 후 CloudWatch 로그에서 마이그레이션 실행 및 500 에러 해소를 확인합니다.
+
+```
+INFO [alembic.runtime.migration] Running upgrade d69c0a036a7b -> d9856a9e87c4, add_gcp_connect_columns_to_projects
+INFO: Uvicorn running on http://0.0.0.0:8000
+...
+"GET /api/projects HTTP/1.1" 200 OK
+```
+
+### 💡 교훈
+
+- **RDS 마이그레이션은 ECS 컨테이너에서 실행되어야 합니다**: 로컬 postgres 검증은 마이그레이션 파일의 정합성을 확인하는 것이고, 실제 RDS 반영은 ECS 컨테이너가 담당합니다. 프로젝트 초기부터 Dockerfile CMD에 `alembic upgrade head &&`를 포함해두어야 합니다.
+- **배포 체크리스트에 CloudWatch 마이그레이션 로그 확인 추가**: 배포 완료 후 `Running upgrade` 로그가 찍혔는지 반드시 확인합니다. 로그가 없으면 마이그레이션이 실행되지 않은 것입니다.
