@@ -8,7 +8,7 @@
 
 ## 모듈 개요
 
-CraftOps 배포 완료 이벤트를 수신하는 순간, AWS 리소스를 자동으로 감지하고 GCP 리소스로 매핑하여 DR Package를 생성한다. GCP에 실제 리소스를 상시 운영하지 않는 Warm Standby 전략으로 Hot Standby 대비 약 90% 비용을 절감하면서 12분 내 복구를 보장한다.
+CraftOps 배포 완료 이벤트를 수신하는 순간, AWS 리소스를 자동으로 감지하고 GCP 리소스로 매핑하여 DR Package를 생성한다. GCP에 실제 리소스를 상시 운영하지 않는 Warm Standby 전략으로 Hot Standby 대비 약 90% 비용을 절감한다.
 
 ```
 EventBridge InfraDeploymentCompleted
@@ -27,7 +27,7 @@ Phase 2 ── RDS 스냅샷 완료 감지 → S3 Export → DR Package "ready"
 
 ## MirrorOps 아키텍처 토폴로지
 
-<img width="962" height="1220" alt="3" src="https://github.com/user-attachments/assets/aa42aefd-be2b-445a-9ae2-3a78e11c590e" />
+<img width="962" height="1220" alt="3" src="https://github.com/user-attachments/assets/cd0729bd-ac11-46ef-900e-00781eecad67" />
 
 ---
 
@@ -95,7 +95,7 @@ ResourceDetector.detect_all(project_id, prefix, environment)
 | `AWS::ElasticLoadBalancingV2::LoadBalancer` (×1) | `google_compute_backend_service` (×1) | review |
 | `AWS::ECS::Service` (×1) | `google_cloud_run_service` (×1) | review |
 
-> AWS 20개 리소스 → GCP 15개 리소스 (중복 타입 통합, GCP 최적 구조로 재편)
+> AWS 20개 리소스 → GCP 15개 리소스
 
 ---
 
@@ -123,7 +123,6 @@ Phase 2 (RDS 스냅샷 완료 후 — 비동기)
     ├── RDS start_export_task() → S3 Parquet Export
     └── snapshot_ref.json export_status = "ready"
          dr_packages.status = "ready"
-         Slack 알림 발송
 ```
 
 ---
@@ -132,8 +131,7 @@ Phase 2 (RDS 스냅샷 완료 후 — 비동기)
 
 | 항목 | 값 |
 | :--- | :--- |
-| 목표 RTO | 12분 이내 |
-| 목표 RPO | 3분 이내 (동기화 시점 기준) |
+| 목표 RTO | 15분 이내 |
 | GCP 상시 운영 여부 | X — DR Package 상시 최신화만 유지 |
 | 비용 절감률 | Hot Standby 대비 약 90% 이상 |
 
@@ -151,7 +149,7 @@ DR Package status = "ready" 확인
 terraform init + terraform plan (apply 없음)
     │
     ▼
-예상 RTO 12분 반환
+예상 RTO 반환
 ```
 
 **Actual 모드** — 실제 GCP에 인프라를 배포한다.
