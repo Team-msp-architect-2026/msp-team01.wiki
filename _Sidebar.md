@@ -17,6 +17,9 @@
  
 ### [🪞 MirrorOps](MirrorOps-Overview)
 모듈 개요 · 리소스 감지 및 매핑 · DR Package 구조 · Warm Standby 전략
+
+### [📊 CoreOps](CoreOps-Overview)
+운영 거버넌스 · 기존 인프라 온보딩 · Drift 실시간 감지 · 3-레이어 Audit Log · 인프라 메트릭 모니터링
  
 ### [🖥️ Infrastructure Setup](Infrastructure-Setup)
 AWS 리소스 구성 · GCP DR 환경 · IAM / 보안 설계 · 리전 정책
