@@ -40,131 +40,40 @@ ECR push → ECS force-new-deployment → services-stable 대기
 
 ### 트리거 조건
 
-| 워크플로우 | 트리거 브랜치 | 트리거 경로 |
-| :--- | :--- | :--- |
-| `backend-ci.yml` | `develop`, `main` | `backend/**` |
-| `frontend-ci.yml` | `develop`, `main` | `frontend/**` |
+| 워크플로우 | 파일 | 트리거 브랜치 | 트리거 경로 |
+| :--- | :--- | :--- | :--- |
+| Backend CI | `backend-ci.yml` | `develop`, `main` | `backend/**` |
+| Frontend CI | `frontend-ci.yml` | `develop`, `main` | `frontend/**` |
 
-push와 pull_request 이벤트 모두 트리거된다. 해당 경로에 변경이 없으면 워크플로우가 실행되지 않는다.
-
----
-
-### Backend CI (`backend-ci.yml`)
-
-```yaml
-name: Backend CI
-
-on:
-  push:
-    branches: [develop, main]
-    paths:
-      - 'backend/**'
-  pull_request:
-    branches: [develop, main]
-    paths:
-      - 'backend/**'
-
-jobs:
-  lint-and-test:
-    runs-on: ubuntu-latest
-
-    services:
-      postgres:
-        image: postgres:15-alpine
-        env:
-          POSTGRES_DB: autoops_test
-          POSTGRES_USER: autoops
-          POSTGRES_PASSWORD: test_password
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python 3.11.9
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11.9'
-
-      - name: Install dependencies
-        run: |
-          cd backend
-          pip install --upgrade pip
-          pip install -r requirements.txt
-
-      - name: Run health check
-        run: |
-          cd backend
-          python -c "from app.main import app; print('Import OK')"
-        env:
-          DB_HOST: localhost
-          DB_PORT: 5432
-          DB_NAME: autoops_test
-          DB_USER: autoops
-          DB_PASSWORD: test_password
-          COGNITO_USER_POOL_ID: placeholder
-          COGNITO_CLIENT_ID: placeholder
-          GEMINI_API_KEY: placeholder
-```
-
-**검증 내용**: postgres 서비스 컨테이너를 실행한 상태에서 FastAPI 앱 Import 유효성을 확인한다. DB 연결, 모델 로드, 라우터 등록 오류를 사전에 차단한다.
+push와 pull_request 이벤트 모두 트리거된다. 해당 경로 변경이 없으면 실행되지 않는다.
 
 ---
 
-### Frontend CI (`frontend-ci.yml`)
+### Backend CI
 
-```yaml
-name: Frontend CI
+Python 3.11.9 + postgres 서비스 컨테이너를 실행한 상태에서 FastAPI 앱 Import 유효성을 확인한다. DB 연결·모델 로드·라우터 등록 오류를 머지 전에 차단하는 것이 목적이다.
 
-on:
-  push:
-    branches: [develop, main]
-    paths:
-      - 'frontend/**'
-  pull_request:
-    branches: [develop, main]
-    paths:
-      - 'frontend/**'
+**핵심 설정:**
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
+- 테스트 DB: postgres:15-alpine 컨테이너 (`pg_isready` 헬스체크)
+- 검증 방식: `python -c "from app.main import app"` — 실제 테스트 러너 없이 Import 가능 여부만 확인
+- Cognito · Gemini 키는 `placeholder` 값으로 주입 (실제 호출 없음)
 
-    steps:
-      - uses: actions/checkout@v4
+> 전체 워크플로우 파일: `.github/workflows/backend-ci.yml`
 
-      - name: Set up Node.js 20.11.0
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20.11.0'
-          cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
+---
 
-      - name: Install dependencies
-        run: |
-          cd frontend
-          npm ci
+### Frontend CI
 
-      - name: TypeScript type check
-        run: |
-          cd frontend
-          npx tsc --noEmit
+Node.js 20.11.0 환경에서 TypeScript 타입 체크와 Next.js 프로덕션 빌드를 순서대로 실행한다.
 
-      - name: Build
-        run: |
-          cd frontend
-          npm run build
-        env:
-          NEXT_PUBLIC_API_URL: http://localhost:8000
-          NEXT_PUBLIC_WS_URL: ws://localhost:8000
-```
+**핵심 설정:**
 
-**검증 내용**: TypeScript 타입 체크(`tsc --noEmit`)와 Next.js 프로덕션 빌드를 순서대로 실행한다. 타입 오류와 빌드 실패를 머지 전에 차단한다.
+- `npx tsc --noEmit` → 타입 오류 사전 차단
+- `npm run build` → 빌드 실패 사전 차단
+- `NEXT_PUBLIC_*` 환경변수는 `localhost` 더미값으로 주입
+
+> 전체 워크플로우 파일: `.github/workflows/frontend-ci.yml`
 
 ---
 
@@ -207,7 +116,7 @@ ECS force-new-deployment → services-stable 대기
 
 | 파일 | 트리거 경로 | 동작 |
 | :--- | :--- | :--- |
-| `deploy-backend.yml` | `backend/**` | ECR push → ECS 재배포 → Health Check |
+| `deploy-backend.yml` | `backend/**` | ECR push → ECS 재배포 → `/health` Health Check |
 | `deploy-frontend.yml` | `frontend/**` | ECR push (NEXT_PUBLIC_* build-arg 주입) → ECS 재배포 |
 | `deploy-failover-runner.yml` | `failover-runner/**` | ECR push only (Ephemeral Task) |
 
@@ -217,86 +126,54 @@ ECS force-new-deployment → services-stable 대기
 
 ### 워크플로우 공통 구조
 
-세 파일 모두 동일한 구조를 따른다. 계정·도메인 등 실제 값은 `env:` 블록에만 집중되어 있다.
+세 파일 모두 동일한 패턴을 따른다. 실제 값(`<ACCOUNT_ID>` 등)은 각 파일의 `env:` 블록에 정의되어 있다.
 
 ```yaml
-env:
-  AWS_REGION: us-west-2
-  ECR_REGISTRY: <ACCOUNT_ID>.dkr.ecr.us-west-2.amazonaws.com
-  ECR_REPOSITORY: autoops-{서비스명}
-  ECS_CLUSTER: autoops-cluster
-  ECS_SERVICE: autoops-{서비스명}-service
-  ROLE_ARN: arn:aws:iam::<ACCOUNT_ID>:role/autoops-github-actions-role
+permissions:
+  id-token: write   # OIDC 토큰 발급 필수
+  contents: read
 
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    permissions:
-      id-token: write   # OIDC 토큰 발급 필수
-      contents: read
+steps:
+  - uses: actions/checkout@v4
 
-    steps:
-      - uses: actions/checkout@v4
+  - name: Configure AWS Credentials (OIDC)
+    uses: aws-actions/configure-aws-credentials@v4
+    with:
+      role-to-assume: ${{ env.ROLE_ARN }}
+      aws-region: ${{ env.AWS_REGION }}
 
-      - name: Configure AWS Credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ env.ROLE_ARN }}
-          aws-region: ${{ env.AWS_REGION }}
+  - name: Login to Amazon ECR
+    uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Login to Amazon ECR
-        uses: aws-actions/amazon-ecr-login@v2
+  - name: Build, Tag, Push
+    run: |
+      docker buildx build --platform linux/amd64 \
+        -t $IMAGE_URI:${{ github.sha }} \
+        -t $IMAGE_URI:latest \
+        --push ./{서비스}/
 
-      - name: Build, Tag, Push
-        run: |
-          docker buildx build \
-            --platform linux/amd64 \
-            -t $IMAGE_URI:${{ github.sha }} \
-            -t $IMAGE_URI:latest \
-            --push \
-            ./{서비스 디렉토리}/
+  - name: Force ECS Redeployment
+    run: aws ecs update-service --force-new-deployment ...
 
-      - name: Force ECS Redeployment
-        run: |
-          aws ecs update-service \
-            --cluster ${{ env.ECS_CLUSTER }} \
-            --service ${{ env.ECS_SERVICE }} \
-            --force-new-deployment \
-            --region ${{ env.AWS_REGION }} > /dev/null
-
-      - name: Wait for Service Stable
-        run: |
-          aws ecs wait services-stable \
-            --cluster ${{ env.ECS_CLUSTER }} \
-            --services ${{ env.ECS_SERVICE }} \
-            --region ${{ env.AWS_REGION }}
+  - name: Wait for Service Stable
+    run: aws ecs wait services-stable ...
 ```
 
-**서비스별 차이점**
-
+**서비스별 차이점:**
 - **backend**: `Wait for Service Stable` 후 `/health` 엔드포인트 Health Check 추가
 - **frontend**: `Build, Tag, Push` 시 `NEXT_PUBLIC_API_URL` / `NEXT_PUBLIC_WS_URL` build-arg 주입 (빌드 타임 번들 고정)
-- **failover-runner**: Ephemeral ECS Task — `Force ECS Redeployment` 단계 없음
+- **failover-runner**: Ephemeral ECS Task — ECS 재배포 단계 없음 (ECR push만)
+
+> 전체 워크플로우 파일: `.github/workflows/deploy-{backend|frontend|failover-runner}.yml`
 
 ---
 
 ## Docker 플랫폼 주의사항
 
-> ECS Fargate와 Ephemeral Terraform Runner는 `linux/amd64`로 실행된다.
-> Mac (Apple Silicon) 기본 빌드는 `linux/arm64` → ECS에서 실행 불가.
+ECS Fargate와 Ephemeral Task는 `linux/amd64`로 실행된다. Mac (Apple Silicon) 기본 빌드는 `linux/arm64`이므로 반드시 플랫폼을 명시해야 한다.
 
 ```bash
-# 빌드 시 반드시 플랫폼 명시
 docker buildx build --platform linux/amd64 -t {image}:{tag} .
-```
-
-```yaml
-# docker-compose.yml (로컬 개발)
-services:
-  backend:
-    platform: linux/amd64
-  postgres:
-    platform: linux/amd64
 ```
 
 > ⚠️ `--no-cache` 옵션은 npm 네트워크 오류를 유발할 수 있다 — 제거 후 실행 권장.
