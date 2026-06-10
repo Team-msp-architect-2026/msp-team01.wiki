@@ -115,93 +115,33 @@
 
 ### infra/stop.sh — 인프라 중지
 
-```bash
-# infra/stop.sh
-#!/bin/bash
-set -e
-echo "🛑 AutoOps 플랫폼 인프라 중지 시작..."
+퇴근 시 `./infra/stop.sh`를 실행한다. 처리 순서는 다음과 같다.
 
-# 백엔드 ECS Service desired count → 0
-aws ecs update-service \
-  --cluster autoops-cluster \
-  --service autoops-backend-service \
-  --desired-count 0 \
-  --region us-west-2 > /dev/null
-echo "✅ ECS Service 중지"
+1. ECS `autoops-backend-service` desired count → 0
+2. ECS `autoops-frontend-service` desired count → 0
+3. RDS `autoops-platform-rds` 중지 요청 (완료까지 약 1~2분)
 
-# 프론트엔드 ECS Service desired count → 0
-aws ecs update-service \
-  --cluster autoops-cluster \
-  --service autoops-frontend-service \
-  --desired-count 0 \
-  --region us-west-2 > /dev/null
-echo "✅ 프론트엔드 ECS Service 중지"
-
-# RDS 중지
-aws rds stop-db-instance \
-  --db-instance-identifier autoops-platform-rds \
-  --region us-west-2 > /dev/null
-echo "✅ RDS 중지 요청 (완료까지 약 1~2분)"
-
-echo "🛑 AutoOps 플랫폼 인프라 중지 완료"
-echo "재시작: ./infra/start.sh"
-```
+> 전체 스크립트: `infra/stop.sh`
 
 ---
 
 ### infra/start.sh — 인프라 시작
 
-```bash
-# infra/start.sh
-#!/bin/bash
-set -e
-echo "🚀 AutoOps 플랫폼 인프라 시작..."
+출근 시 `./infra/start.sh`를 실행한다. 처리 순서는 다음과 같다.
 
-# RDS 시작
-RDS_STATUS=$(aws rds describe-db-instances \
-  --db-instance-identifier autoops-platform-rds \
-  --region us-west-2 \
-  --query 'DBInstances[0].DBInstanceStatus' --output text)
+1. RDS 상태 확인 → `stopped` 상태이면 시작 요청 후 `db-instance-available` 대기 (약 3~5분)
+2. ECS `autoops-backend-service` desired count → 1
+3. ECS `autoops-frontend-service` desired count → 1
 
-if [ "${RDS_STATUS}" = "stopped" ]; then
-  aws rds start-db-instance \
-    --db-instance-identifier autoops-platform-rds \
-    --region us-west-2 > /dev/null
-  echo "⏳ RDS 시작 중... (약 3~5분 소요)"
-  aws rds wait db-instance-available \
-    --db-instance-identifier autoops-platform-rds \
-    --region us-west-2
-  echo "✅ RDS 시작 완료"
-else
-  echo "ℹ️ RDS 이미 실행 중: ${RDS_STATUS}"
-fi
-
-# 백엔드 ECS Service desired count → 1
-aws ecs update-service \
-  --cluster autoops-cluster \
-  --service autoops-backend-service \
-  --desired-count 1 \
-  --region us-west-2 > /dev/null
-echo "✅ ECS Service 시작"
-
-# 프론트엔드 ECS Service desired count → 1
-aws ecs update-service \
-  --cluster autoops-cluster \
-  --service autoops-frontend-service \
-  --desired-count 1 \
-  --region us-west-2 > /dev/null
-echo "✅ 프론트엔드 ECS Service 시작"
-
-echo "🚀 AutoOps 플랫폼 인프라 시작 완료"
-```
+> RDS가 이미 실행 중인 경우(7일 규칙으로 자동 재시작된 경우 포함) 시작 단계를 건너뛴다.
+> 전체 스크립트: `infra/start.sh`
 
 ---
 
 ### 사용법
 
 ```bash
-# 실행 권한 부여 (최초 1회)
-chmod +x infra/start.sh infra/stop.sh
+chmod +x infra/start.sh infra/stop.sh   # 최초 1회
 
 ./infra/stop.sh    # 퇴근 시
 ./infra/start.sh   # 출근 시
