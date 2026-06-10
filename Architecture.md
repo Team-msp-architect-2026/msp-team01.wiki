@@ -2,7 +2,7 @@
 
 ---
 
-## 플랫폼 인프라 구조
+## 사용자 흐름
 
 <img width="1081" height="1089" alt="UserFlow" src="https://github.com/user-attachments/assets/b055af3b-add6-4d13-9b82-7c9f9b81b844" />
 
