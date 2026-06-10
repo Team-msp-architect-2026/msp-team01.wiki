@@ -124,7 +124,7 @@ ECS Task 컨테이너 런타임에 GetSecretValue로 주입
 
 | 항목 | 값 |
 | :--- | :--- |
-| 신뢰 대상 (Principal) | `arn:aws:iam::611058323802:role/AutoOpsTaskRole` (AutoOps 플랫폼 계정) |
+| 신뢰 대상 (Principal) | `arn:aws:iam::<ACCOUNT_ID>:role/AutoOpsTaskRole` (AutoOps 플랫폼 계정) |
 | ExternalId 조건 | `user.id` (AutoOps 사용자 UUID) — Confused Deputy 방지 |
 | 관리형 정책 | `PowerUserAccess` |
 
