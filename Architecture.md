@@ -4,7 +4,7 @@
 
 ## 전체 시스템 흐름도
 
-<img width="1081" height="1089" alt="제목 없는 다이어그램 drawio-2" src="https://github.com/user-attachments/assets/7c02049d-d5bd-416e-b319-50685c508cc9" />
+<img width="1081" height="1089" alt="UserFlow" src="https://github.com/user-attachments/assets/b055af3b-add6-4d13-9b82-7c9f9b81b844" />
 
 ---
 
