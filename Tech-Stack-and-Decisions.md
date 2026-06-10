@@ -47,16 +47,33 @@
 
 <br>
 
-**🔐 Security, Governance & Monitoring**
+**🔐 Security & Auth**
 
 <img src="https://img.shields.io/badge/Amazon_Cognito-DD344C?style=for-the-badge&logo=amazonaws&logoColor=white">
 <img src="https://img.shields.io/badge/AWS_IAM-DD344C?style=for-the-badge&logo=amazonaws&logoColor=white">
 <img src="https://img.shields.io/badge/Secrets_Manager-DD344C?style=for-the-badge&logo=amazonaws&logoColor=white">
+
+<br>
+
+**🛡️ IaC Validation**
+
 <img src="https://img.shields.io/badge/tfsec-4A154B?style=for-the-badge&logo=security&logoColor=white">
 <img src="https://img.shields.io/badge/Checkov-157EFB?style=for-the-badge&logo=bridgecrew&logoColor=white">
 <img src="https://img.shields.io/badge/AWS_Config-FF4F8B?style=for-the-badge&logo=amazonaws&logoColor=white">
+
+<br>
+
+**📡 Monitoring & Events**
+
 <img src="https://img.shields.io/badge/Amazon_EventBridge-FF9900?style=for-the-badge&logo=amazonaws&logoColor=white">
 <img src="https://img.shields.io/badge/CloudWatch-FF4F8B?style=for-the-badge&logo=amazonaws&logoColor=white">
+
+<br>
+
+**🚀 CI/CD & DevOps**
+
+<img src="https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=github-actions&logoColor=white">
+<img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white">
 
 </div>
 
