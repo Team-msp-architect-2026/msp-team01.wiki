@@ -208,7 +208,7 @@
 
 ---
 
-## 5. Security, Governance & Monitoring
+## 5. Security & Auth
 
 ### Amazon Cognito + AWS IAM + Secrets Manager
 
@@ -230,6 +230,8 @@
 
 ---
 
+## 6. IaC Validation
+
 ### tfsec + Checkov
 
 > AI가 생성한 Terraform 코드에 포함될 수 있는 보안 취약점을 사전에 차단해야 했습니다.
@@ -247,6 +249,8 @@ Validation Loop 단계에 `tfsec`(Terraform 특화)와 `checkov`(멀티 프레�
 > **핵심 가치** — AI를 활용하되, 보안은 엔지니어가 데이터에 근거해 통제하는 'Guided, Not Magic' 철학을 구현했습니다.
 
 ---
+
+## 7. Monitoring & Events
 
 ### AWS Config + EventBridge + CloudWatch
 
@@ -266,6 +270,47 @@ Validation Loop 단계에 `tfsec`(Terraform 특화)와 `checkov`(멀티 프레�
 메트릭은 `CloudWatch get_metric_data` API를 직접 호출하고 recharts로 프론트엔드에 렌더링합니다.
 
 > **핵심 가치** — 추가 모니터링 인프라 비용 없이 Drift 감지와 멀티 계정 메트릭 통합 대시보드를 구현하여 운영 거버넌스 체계를 완성했습니다.
+
+---
+
+---
+
+## 8. CI/CD & DevOps
+
+### GitHub Actions
+
+> 코드 변경 시 자동으로 품질을 검증하는 CI 파이프라인이 필요했습니다. 별도 CI 서버(Jenkins 등)를 운영하면 인프라 관리 부담이 추가되고, 팀 레포지토리와의 통합에도 마찰이 발생합니다.
+
+**대안 비교**
+
+| 항목 | 대안 | 채택 이유 |
+| :--- | :--- | :--- |
+| CI 파이프라인 | Jenkins, CircleCI | **GitHub Actions** — 별도 서버 불필요, 레포지토리와 네이티브 통합, YAML 기반 선언적 구성 |
+
+**의사결정**
+
+`backend-ci.yml`과 `frontend-ci.yml` 두 워크플로우를 분리하여 관리합니다. 백엔드는 Python 3.11.9 환경에서 postgres 서비스 컨테이너를 띄운 뒤 Import 유효성 검증을 수행하고, 프론트엔드는 Node.js 20.11.0 환경에서 TypeScript 타입 체크와 빌드를 실행합니다. 두 워크플로우 모두 `develop`, `main` 브랜치 push/PR 시 해당 경로(`backend/**`, `frontend/**`) 변경이 있을 때만 트리거됩니다.
+
+> **핵심 가치** — CI 인프라 운영 비용 없이 코드 품질 게이트를 자동화하고, 레포지토리 단일 소스에서 파이프라인을 관리합니다.
+
+---
+
+### Docker
+
+> 로컬 개발 환경을 팀원 간 동일하게 유지하고, ECR에 배포하는 컨테이너 이미지를 일관된 방식으로 빌드해야 했습니다.
+
+**대안 비교**
+
+| 항목 | 대안 | 채택 이유 |
+| :--- | :--- | :--- |
+| 로컬 환경 통일 | 가상환경(venv) + 수동 설치 | **Docker Compose** — 백엔드·프론트엔드·DB를 단일 명령으로 구동 |
+| 이미지 빌드 | 호스트 직접 빌드 | **Docker** — 플랫폼 독립적 이미지 생성, ECR 푸시 표준화 |
+
+**의사결정**
+
+`docker-compose.yml`로 백엔드(FastAPI), 프론트엔드(Next.js), PostgreSQL을 로컬에서 함께 구동합니다. 프로덕션 이미지는 각 서비스의 `Dockerfile`로 빌드하여 ECR(`autoops-backend`, `autoops-frontend` 등)에 푸시합니다.
+
+> **핵심 가치** — "내 로컬에서는 됐는데" 문제를 제거하고, 로컬 실행 환경과 ECS 프로덕션 환경의 이미지를 동일하게 유지합니다.
 
 ---
 
