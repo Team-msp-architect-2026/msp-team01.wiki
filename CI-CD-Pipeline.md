@@ -6,7 +6,7 @@
 
 ## 파이프라인 흐름
 
-AutoOps의 CI/CD는 **자동 CI + 수동 CD** 구조다. GitHub Actions가 코드 품질을 자동 검증하고, 실제 ECR 빌드·ECS 배포는 검증 완료 후 수동 CLI로 실행한다.
+AutoOps의 CI/CD는 **자동 CI + 자동 CD** 구조다. GitHub Actions가 코드 품질을 검증하고, ECR 빌드·ECS 배포까지 자동으로 실행한다.
 
 ```
 코드 변경
@@ -23,17 +23,20 @@ GitHub Actions CI (자동)
 CI 통과 → develop / main 머지
     │
     ▼
-수동 배포 (CLI)
-  ├── ECR 로그인
-  ├── docker buildx build --platform linux/amd64 --push
-  └── aws ecs update-service --force-new-deployment
+GitHub Actions CD (자동 — OIDC)
+  ├── backend/** 변경       → deploy-backend.yml
+  ├── frontend/** 변경      → deploy-frontend.yml
+  └── failover-runner/** 변경 → deploy-failover-runner.yml
+    │
+    ▼
+ECR push → ECS force-new-deployment → services-stable 대기
 ```
 
-> **핵심 원칙**: CI는 자동, CD는 수동. 배포 타이밍은 팀이 직접 통제한다.
+> **핵심 원칙**: CI/CD 모두 자동. Access Key 없이 GitHub OIDC → IAM Role Assume 방식으로 인증.
 
 ---
 
-## GitHub Actions
+## GitHub Actions CI
 
 ### 트리거 조건
 
@@ -165,6 +168,118 @@ jobs:
 
 ---
 
+## GitHub Actions CD (OIDC 방식)
+
+### OIDC 인증 구조
+
+Access Key를 GitHub Secrets에 저장하지 않는다. GitHub OIDC 토큰 → AWS STS AssumeRoleWithWebIdentity → 임시 자격증명 방식을 사용한다.
+
+```
+develop/main push
+    │
+    ▼
+GitHub OIDC 토큰 자동 발급
+    │
+    ▼
+AWS STS AssumeRoleWithWebIdentity
+  → autoops-github-actions-role (임시 자격증명)
+    │
+    ▼
+ECR 로그인 → docker buildx build --platform linux/amd64 → ECR push
+    │
+    ▼
+ECS force-new-deployment → services-stable 대기
+```
+
+**IAM Role**
+
+| 항목 | 값 |
+| :--- | :--- |
+| Role 이름 | `autoops-github-actions-role` |
+| 연결 정책 | `AutoOpsDeployPolicy` (ECRAuth / ECRPush / ECSRedeploy) |
+| Trust 조건 | 우리 레포에서 발급된 OIDC 토큰만 허용 (`StringLike` 조건) |
+
+> 상세 설정 절차 (IAM Role 생성, 정책 연결, Task Definition 태그 확인) → Epic08 §16
+
+---
+
+### CD 워크플로우 파일
+
+| 파일 | 트리거 경로 | 동작 |
+| :--- | :--- | :--- |
+| `deploy-backend.yml` | `backend/**` | ECR push → ECS 재배포 → Health Check |
+| `deploy-frontend.yml` | `frontend/**` | ECR push (NEXT_PUBLIC_* build-arg 주입) → ECS 재배포 |
+| `deploy-failover-runner.yml` | `failover-runner/**` | ECR push only (Ephemeral Task) |
+
+`workflow_dispatch`로 수동 실행도 가능하다.
+
+---
+
+### 워크플로우 공통 구조
+
+세 파일 모두 동일한 구조를 따른다. 계정·도메인 등 실제 값은 `env:` 블록에만 집중되어 있다.
+
+```yaml
+env:
+  AWS_REGION: us-west-2
+  ECR_REGISTRY: <ACCOUNT_ID>.dkr.ecr.us-west-2.amazonaws.com
+  ECR_REPOSITORY: autoops-{서비스명}
+  ECS_CLUSTER: autoops-cluster
+  ECS_SERVICE: autoops-{서비스명}-service
+  ROLE_ARN: arn:aws:iam::<ACCOUNT_ID>:role/autoops-github-actions-role
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write   # OIDC 토큰 발급 필수
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build, Tag, Push
+        run: |
+          docker buildx build \
+            --platform linux/amd64 \
+            -t $IMAGE_URI:${{ github.sha }} \
+            -t $IMAGE_URI:latest \
+            --push \
+            ./{서비스 디렉토리}/
+
+      - name: Force ECS Redeployment
+        run: |
+          aws ecs update-service \
+            --cluster ${{ env.ECS_CLUSTER }} \
+            --service ${{ env.ECS_SERVICE }} \
+            --force-new-deployment \
+            --region ${{ env.AWS_REGION }} > /dev/null
+
+      - name: Wait for Service Stable
+        run: |
+          aws ecs wait services-stable \
+            --cluster ${{ env.ECS_CLUSTER }} \
+            --services ${{ env.ECS_SERVICE }} \
+            --region ${{ env.AWS_REGION }}
+```
+
+**서비스별 차이점**
+
+- **backend**: `Wait for Service Stable` 후 `/health` 엔드포인트 Health Check 추가
+- **frontend**: `Build, Tag, Push` 시 `NEXT_PUBLIC_API_URL` / `NEXT_PUBLIC_WS_URL` build-arg 주입 (빌드 타임 번들 고정)
+- **failover-runner**: Ephemeral ECS Task — `Force ECS Redeployment` 단계 없음
+
+---
+
 ## Docker 플랫폼 주의사항
 
 > ECS Fargate와 Ephemeral Terraform Runner는 `linux/amd64`로 실행된다.
@@ -185,80 +300,6 @@ services:
 ```
 
 > ⚠️ `--no-cache` 옵션은 npm 네트워크 오류를 유발할 수 있다 — 제거 후 실행 권장.
-
----
-
-## 배포 흐름
-
-CI 통과 후 수동으로 ECR 이미지를 빌드·푸시하고 ECS 서비스를 업데이트한다.
-
-### 1단계: ECR 로그인
-
-```bash
-ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-
-aws ecr get-login-password --region us-west-2 \
-  | docker login --username AWS --password-stdin \
-    "${ACCOUNT_ID}.dkr.ecr.us-west-2.amazonaws.com"
-```
-
----
-
-### 2단계: 이미지 빌드 & ECR 푸시
-
-**백엔드**
-
-```bash
-docker buildx build --platform linux/amd64 \
-  -t "${ACCOUNT_ID}.dkr.ecr.us-west-2.amazonaws.com/autoops-backend:latest" \
-  --push ./backend/
-```
-
-**프론트엔드**
-
-```bash
-docker buildx build --platform linux/amd64 \
-  --build-arg NEXT_PUBLIC_API_URL=https://{CLOUDFRONT_DOMAIN} \
-  --build-arg NEXT_PUBLIC_WS_URL=wss://{CLOUDFRONT_DOMAIN} \
-  -t "${ACCOUNT_ID}.dkr.ecr.us-west-2.amazonaws.com/autoops-frontend:latest" \
-  --push ./frontend/
-```
-
----
-
-### 3단계: ECS 서비스 강제 재배포
-
-**백엔드**
-
-```bash
-aws ecs update-service \
-  --cluster autoops-cluster \
-  --service autoops-backend-service \
-  --force-new-deployment \
-  --region us-west-2 > /dev/null
-
-aws ecs wait services-stable \
-  --cluster autoops-cluster \
-  --services autoops-backend-service \
-  --region us-west-2 && echo "✅ 백엔드 배포 완료"
-```
-
-**프론트엔드**
-
-```bash
-aws ecs update-service \
-  --cluster autoops-cluster \
-  --service autoops-frontend-service \
-  --force-new-deployment \
-  --region us-west-2 > /dev/null
-
-aws ecs wait services-stable \
-  --cluster autoops-cluster \
-  --services autoops-frontend-service \
-  --region us-west-2 && echo "✅ 프론트엔드 배포 완료"
-```
-
-> `aws ecs wait services-stable`은 새 Task가 안정 상태에 진입할 때까지 블로킹된다. 배포 완료 전 API를 호출하는 실수를 방지한다.
 
 ---
 
