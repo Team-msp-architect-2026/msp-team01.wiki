@@ -2,37 +2,9 @@
 
 ---
 
-## 전체 시스템 흐름도
-
-<img width="1081" height="1089" alt="UserFlow" src="https://github.com/user-attachments/assets/b055af3b-add6-4d13-9b82-7c9f9b81b844" />
-
----
-
 ## 플랫폼 인프라 구조
 
-```
-사용자 브라우저
-    │
-    ▼
-CloudFront
-    │
-    ├── /  ──────────────────────────────► 프론트엔드 ALB (autoops-platform-fe-alb)
-    │                                          │
-    │                                          ▼
-    │                                    ECS Fargate (autoops-cluster)
-    │                                    Next.js 컨테이너 (:3000)
-    │
-    └── /api/*  ─────────────────────────► 백엔드 ALB (autoops-platform-alb)
-                                                │
-                                                ▼
-                                          ECS Fargate (autoops-cluster)
-                                          FastAPI 백엔드 컨테이너
-                                                │
-                                  ┌─────────────┼─────────────┐
-                                  ▼             ▼             ▼
-                              PostgreSQL    Gemini 2.5    Bedrock
-                              (RDS)          Flash       Claude Sonnet
-```
+<img width="1081" height="1089" alt="UserFlow" src="https://github.com/user-attachments/assets/b055af3b-add6-4d13-9b82-7c9f9b81b844" />
 
 ---
 
