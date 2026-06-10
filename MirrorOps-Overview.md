@@ -27,7 +27,7 @@ Phase 2 ── RDS 스냅샷 완료 감지 → S3 Export → DR Package "ready"
 
 ## MirrorOps 아키텍처 토폴로지
 
-<img width="962" height="1220" alt="3" src="https://github.com/user-attachments/assets/cd0729bd-ac11-46ef-900e-00781eecad67" />
+<img width="962" height="1220" alt="MirrorOps" src="https://github.com/user-attachments/assets/ab39e59c-473e-44c5-8f3e-ba70d04d34b5" />
 
 ---
 
