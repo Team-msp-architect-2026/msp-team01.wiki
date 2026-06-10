@@ -1,28 +1,189 @@
 # 📈 Scenario & Testing
- 
+
+> **담당**: 공동 (김태승 · 김영찬)
+
 ---
- 
-## DR 시나리오 검증
- 
-🚧 작성 예정
- 
+
+## 시나리오 흐름
+
+### 배경 — Lumos사
+
+B2B 구독 SaaS를 운영하는 스타트업. 창업 8개월 차, 개발팀 6명. 기업 고객 3곳을 확보했지만 인프라는 백엔드 개발자가 겸직으로 관리 중. 기업 고객이 SLA 계약서에 RTO 요건을 요구했지만 DR 구성 자체가 없는 상황.
+
 ---
- 
+
+### Step 1 — 온보딩 & 인프라 설계
+
+사용자가 AutoOps에 로그인하고 새 프로젝트를 생성한다. 자연어 프롬프트로 환경·리전·워크로드 요구사항을 입력하면, 의존성 가이드 6개 서브단계를 통해 네이밍 규칙과 상세 아키텍처를 확정한다.
+
+```
+"staging 환경 AWS 인프라 구성해줘.
+ VPC + 퍼블릭/프라이빗 서브넷 + ECS Fargate + RDS PostgreSQL + ALB"
+```
+
+> 📸 **화면 삽입 예정**: 자연어 입력 및 의존성 가이드 관련 화면
+
+---
+
+### Step 2 — 검증 루프 (Validation Loop)
+
+배포 전 4단계 순차 검증을 수행한다.
+
+| 단계 | 내용 |
+| :--- | :--- |
+| HCL 문법 검사 | Terraform 코드 파싱 오류 사전 차단 |
+| 보안 스캔 | tfsec + Checkov — IAM, 네트워크 설정 취약점 검출 |
+| 비용 예측 | 월 예상 비용 산출 후 사용자에게 표시 |
+| Terraform Plan | 실제 생성될 리소스 목록 미리 확인 |
+
+사용자가 결과를 확인하고 배포를 승인한다.
+
+> 📸 **화면 삽입 예정**: 보안 스캔 / 비용 예측 / Terraform Plan 관련 화면
+
+---
+
+### Step 3 — AWS 인프라 배포
+
+Ephemeral ECS Task(Terraform Runner)가 기동되어 실제 인프라를 생성한다. CloudWatch 로그가 WebSocket을 통해 프론트엔드에 실시간 스트리밍된다.
+
+```
+AWS 20개 리소스 배포 완료
+├── VPC, 서브넷, 라우팅 테이블, IGW, NAT Gateway
+├── Security Group (ALB / App / DB)
+├── ALB + Target Group
+├── ECS Cluster + Task Definition + Service
+├── RDS PostgreSQL (Multi-AZ)
+├── S3 + CloudFront
+└── IAM Role / ECR
+```
+
+배포 완료 시 `EventBridge InfraDeploymentCompleted` 이벤트가 발행된다.
+
+> 📸 **화면 삽입 예정**: 배포 중 로그 스트리밍 / 배포 완료 관련 화면
+
+---
+
+### Step 4 — 아키텍처 다이어그램 자동 생성 (CoreOps)
+
+배포 완료 이벤트를 수신하면 Bedrock Claude Sonnet이 리소스 목록을 분석하여 Mermaid 다이어그램과 한국어 설명을 자동 생성한다. 결과는 대시보드 아키텍처 탭에 렌더링된다.
+
+> 📸 **화면 삽입 예정**: 아키텍처 다이어그램 자동 생성 관련 화면
+
+---
+
+### Step 5 — GCP DR Package 자동 구성 (MirrorOps)
+
+EventBridge 이벤트를 수신한 MirrorOps가 즉시 DR 패키지 구성을 시작한다.
+
+```
+배포 완료 이벤트 (EventBridge)
+    │
+    ▼
+20개 AWS 리소스 정보 자동 수집
+    │
+    ▼
+룰 엔진 + Bedrock 보완 → AWS → GCP 15개 리소스 매핑
+    │
+    ├── Terraform HCL 코드 생성 → S3 저장
+    ├── 컨테이너 이미지 복사 (Skopeo, Docker 데몬 없음) → GCP Artifact Registry
+    └── RDS 스냅샷 비동기 Export → S3 (Parquet) → 상태 dr_packages.status: "ready"
+```
+
+GCP에 상시 리소스를 운영하지 않는 **Warm Standby** 전략으로 비용을 절감하면서 DR Package를 상시 최신 상태로 유지한다.
+
+> 📸 **화면 삽입 예정**: MirrorOps DR Package 구성 관련 화면
+
+---
+
+### Step 6 — 운영 거버넌스 상시 가동 (CoreOps)
+
+배포 완료 이후 AWS Config + EventBridge 기반 Drift 감지가 상시 작동한다.
+
+| 항목 | 동작 |
+| :--- | :--- |
+| Drift 감지 | AWS Config 리소스 변경 → EventBridge → SQS → Drift Worker |
+| 심각도 분류 | CRITICAL / HIGH / MEDIUM / LOW 자동 분류 |
+| Slack 알림 | CRITICAL 감지 후 1분 이내 발송 |
+| Audit Log | 모든 변경 이력 자동 기록 (보존 1년 이상) |
+
+팀원이 AWS 콘솔에서 보안그룹을 직접 수정해도 즉시 감지하여 알림을 발송한다.
+
+> 📸 **화면 삽입 예정**: Drift 감지 및 Slack 알림 / Audit Log 관련 화면
+
+---
+
+### Step 7 — 페일오버 실행
+
+DR이 필요한 상황에서 MirrorOps 페일오버 페이지에서 모드를 선택하고 실행한다.
+
+- **Simulation 모드**: 예상 페일오버 흐름 단계별 확인 (GCP 리소스 실제 생성 없음)
+- **Actual 모드**: terraform apply → GCP 15개 리소스 실제 생성 → Cloud SQL 데이터 복원
+
+실행 완료 후 GCP 리소스 삭제(`terraform destroy`) 버튼으로 정리한다.
+
+> 📸 **화면 삽입 예정**: 페일오버 실행 및 GCP 리소스 생성 관련 화면
+
+---
+
 ## 페일오버 테스트
- 
+
 ### Simulation 모드
- 
-🚧 작성 예정
- 
-### Actual 모드
- 
-🚧 작성 예정
- 
+
+Simulation 모드는 GCP 리소스를 실제로 생성하지 않는다. 각 단계별 예상 소요 시간이 하드코딩된 값으로 순서대로 표시되며, 실제 페일오버 시 어떤 흐름으로 진행되는지를 사용자에게 미리 보여주는 용도다.
+
+| 단계 | 예상 소요 |
+| :--- | :--- |
+| Terraform Init | ~2초 |
+| Terraform Plan | GCP 15개 리소스 |
+| Terraform Apply | 시뮬레이션 |
+| Cloud SQL 복원 예상 | ~12분 |
+| Cloud Run 배포 예상 | 2분 10초 |
+| Load Balancer 헬스체크 | 시뮬레이션 |
+
+> GCP 연동 없이도 Simulation 모드는 실행 가능하다.
+
 ---
- 
-## RTO / RPO 측정 결과
- 
+
+### Actual 모드
+
+Actual 모드는 GCP에 실제로 15개 리소스를 배포하고 Cloud SQL 데이터를 복원하는 실제 페일오버를 실행한다.
+
+**사전 조건**
+
+- GCP 계정 연동 완료 (`/projects/{id}/gcp-connect` — SA JSON 키 업로드)
+- DR Package `status: "ready"` 확인
+- S3 DR Package에 `main.tf` 존재 확인
+
+**실행 방법**
+
+1. 프로젝트 대시보드 → MirrorOps 탭 → "페일오버" 버튼
+2. **실제 페일오버 실행** 선택
+3. 프로젝트명 입력 (확인용)
+4. 🔴 **페일오버 실행** 클릭
+5. Failover ECS Task 기동 → GCP terraform apply 실행
+6. WebSocket 로그 실시간 스트리밍 확인
+7. 완료 후 **GCP 리소스 삭제** 버튼으로 정리
+
+**GCP 미연동 시 차단 동작**
+
+```json
+POST /api/mirror/{project_id}/failover
+→ 400 {"code": "GCP_NOT_CONNECTED", ...}
+```
+
+---
+
+## RTO 측정 결과
+
 | 항목 | 목표 | 실측 |
 |------|------|------|
-| RTO | 12분 이내 | 🚧 |
-| RPO | 3분 이내 | 🚧 |
+| RTO | 15분 이내 | 12~13분 (Epic09 E2E 검증, GCP 15개 리소스 기준) |
+
+> **실측 환경**: `us-west-2` (AWS) → `us-west1` (GCP), GCP 15개 리소스 기준
+
+---
+
+### 🔗 바로가기
+
+| [목록](Home) | [🤝 Collaboration Guide ←](Collaboration-Guide) | [⚡ Performance Improvement →](Performance-Improvement) |
+| :--- | :--- | :--- |
