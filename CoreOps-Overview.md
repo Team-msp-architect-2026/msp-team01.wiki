@@ -1,6 +1,6 @@
 # 📊 CoreOps
 
-> **담당**: 김영찬
+> **담당**: 공동 (김태승 · 김영찬)
 >
 > **철학**: "배포된 인프라를 지속적으로 감시하고, 변경 이력을 추적하며, 이상을 즉시 알린다"
 
@@ -32,7 +32,7 @@ Phase 4 — 아키텍처 다이어그램
 
 ## CoreOps 아키텍처 토폴로지
 
-삽입 예정
+<img width="881" height="1041" alt="CoreOps" src="https://github.com/user-attachments/assets/b3ba349a-9ad5-4561-b36d-d8786d509534" />
 
 ---
 
