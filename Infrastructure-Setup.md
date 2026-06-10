@@ -178,7 +178,7 @@ ECS Task 컨테이너 런타임에 GetSecretValue로 주입
 | `AutoOpsCognitoPolicy` (Epic08 추가) | — | `cognito-idp:AdminConfirmSignUp` | `autoops-user-pool` |
 | `AutoOpsBedrockPolicy` (Epic08 추가) | — | `bedrock:InvokeModel` | `arn:aws:bedrock:us-west-2::foundation-model/*` |
 | `AutoOpsSecretsPolicy` (Epic08 추가) | — | `secretsmanager:GetSecretValue` | `autoops/gcp-sa-key*` |
-| `AutoOpsMonitoringPolicy` (Epic09-1 추가) | `CloudWatchMetrics` | `cloudwatch:GetMetricData/GetMetricStatistics/ListMetrics`, `tag:GetResources` | `*` |
+| `AutoOpsMonitoringPolicy` (Epic09 추가) | `CloudWatchMetrics` | `cloudwatch:GetMetricData/GetMetricStatistics/ListMetrics`, `tag:GetResources` | `*` |
 
 > **Confused Deputy 방지**: 고객 AWS 계정에 대한 STS AssumeRole 시 `ExternalId`를 `user.id`(AutoOps 사용자 UUID)로 고정한다.
 
