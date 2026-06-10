@@ -185,5 +185,5 @@ POST /api/mirror/{project_id}/failover
 
 ### 🔗 바로가기
 
-| [목록](Home) | [🤝 Collaboration Guide ←](Collaboration-Guide) | [⚡ Performance Improvement →](Performance-Improvement) |
+| [목록](Home) | [🤝 Collaboration Guide ←](Collaboration-Guide) | [💰 Cost & Policy →](Cost-and-Policy) |
 | :--- | :--- | :--- |
