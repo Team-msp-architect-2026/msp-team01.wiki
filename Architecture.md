@@ -4,7 +4,7 @@
 
 ## 사용자 흐름
 
-<img width="1081" height="1089" alt="UserFlow" src="https://github.com/user-attachments/assets/b055af3b-add6-4d13-9b82-7c9f9b81b844" />
+<img width="922" height="1403" alt="UserFlow" src="https://github.com/user-attachments/assets/8c7ab211-2fad-4e86-9b60-4a9a141c7950" />
 
 ---
 
