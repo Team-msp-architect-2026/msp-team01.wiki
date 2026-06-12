@@ -32,7 +32,7 @@ Phase 4 — 아키텍처 다이어그램
 
 ## CoreOps 아키텍처 토폴로지
 
-<img width="882" height="1041" alt="CoreOps" src="https://github.com/user-attachments/assets/960db40e-4dab-4f48-b474-d2d068283962" />
+<img width="721" height="961" alt="CoreOps" src="https://github.com/user-attachments/assets/22c7efec-4013-453d-8fc3-fa204c506303" />
 
 ---
 
