@@ -33,7 +33,7 @@
 
 ## CraftOps 아키텍처 토폴로지
 
-<img width="962" height="1209" alt="CraftOps" src="https://github.com/user-attachments/assets/2d025261-5d26-420c-a074-3b78760f2d3b" />
+<img width="961" height="1049" alt="CraftOps" src="https://github.com/user-attachments/assets/3a00108f-c51b-40c0-89fb-db4a3b708e7e" />
 
 ---
 
