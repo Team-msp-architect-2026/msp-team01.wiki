@@ -12,13 +12,13 @@
 ### [🏛️ Architecture](Architecture)
 전체 시스템 흐름도 · CraftOps↔MirrorOps 연동 구조 · EventBridge 이벤트 설계
  
-### [⚙️ CraftOps](CraftOps-Overview)
+### [⚙️ CraftOps](CraftOps)
 모듈 개요 · DAG 의존성 엔진 · Validation Loop 4단계 · Terraform Runner
  
-### [🪞 MirrorOps](MirrorOps-Overview)
+### [🪞 MirrorOps](MirrorOps)
 모듈 개요 · 리소스 감지 및 매핑 · DR Package 구조 · Warm Standby 전략
 
-### [📊 CoreOps](CoreOps-Overview)
+### [📊 CoreOps](CoreOps)
 운영 거버넌스 · 기존 인프라 온보딩 · Drift 실시간 감지 · 3-레이어 Audit Log · 인프라 메트릭 모니터링
  
 ### [🖥️ Infrastructure Setup](Infrastructure-Setup)
