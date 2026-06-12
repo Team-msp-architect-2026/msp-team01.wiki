@@ -204,5 +204,5 @@ projects ──< project_documents
 
 ### 🔗 바로가기
 
-| [목록](Home) | [🛠️ Tech Stack & Decisions (기술 스택 및 선정 배경) ←](Tech-Stack-and-Decisions) | [⚙️ CraftOps →](CraftOps) |
+| [목록](Home) | [🛠️ Tech Stack & Decisions (기술 스택 및 선정 배경) ←](Tech-Stack-and-Decisions) | [⚙️ CraftOps →](CraftOps_overview) |
 | :--- | :--- | :--- |
