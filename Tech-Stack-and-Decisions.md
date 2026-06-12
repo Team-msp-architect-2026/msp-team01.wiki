@@ -273,8 +273,6 @@ Validation Loop 단계에 `tfsec`(Terraform 특화)와 `checkov`(멀티 프레�
 
 ---
 
----
-
 ## 8. CI/CD & DevOps
 
 ### GitHub Actions
