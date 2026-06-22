@@ -5,7 +5,6 @@ AutoOps 프로젝트 구축 과정에서 발생한 주요 기술 이슈와 해�
 ---
 
 ## 📋 이슈 목록
-
 | # | 제목 | 심각도 | 발생일 |
 |---|------|:------:|--------|
 | [Issue 1](#issue-1-로컬-환경-cross-account-iam-assumerole-실패) | 로컬 환경 Cross-Account IAM AssumeRole 실패 | 🟡 S3 | 2026-04-27 |
@@ -14,6 +13,8 @@ AutoOps 프로젝트 구축 과정에서 발생한 주요 기술 이슈와 해�
 | [Issue 4](#issue-4-회원가입-성공-후-로그인-불가) | 회원가입 성공 후 로그인 불가 | 🔴 S2 | 2026-05-07 |
 | [Issue 5](#issue-5-cloudfront-배포-후-전체-api-cors-차단) | CloudFront 배포 후 전체 API CORS 차단 | 🚨 S1 | 2026-05-07 |
 | [Issue 6](https://github.com/Team-msp-architect-2026/msp-team01/wiki/Troubleshooting#issue-6-gcp-컬럼-추가-후-rds-미반영으로-운영-500-에러) | GCP 컬럼 추가 후 RDS 미반영으로 운영 500 에러 | 🚨 S1 | 2026-05-28 |
+| [Issue 7](#issue-7-크로스-계정-전환-시-파이프라인-전-구간-연쇄-장애) | 크로스 계정 전환 시 파이프라인 전 구간 연쇄 장애 | 🚨 S1 | 2026-06-16 |
+| [Issue 8](#issue-8-cloudformation-config-순환-의존성--boto3-순차-생성으로-전환) | CloudFormation Config 순환 의존성 — boto3 순차 생성으로 전환 | 🔴 S2 | 2026-06-16 |
 
 > **심각도 기준** 🚨 S1 전체 서비스 차단 · 🔴 S2 주요 기능 차단 · 🟡 S3 경미/우회 가능
 
@@ -613,7 +614,7 @@ fi
 - **CF 스택 업데이트**: 기존 스택은 템플릿 변경 시 자동 반영 안 됨. `update-stack` 명시적 실행 또는 신규 계정 연동으로만 최신 버전 적용
 ---
  
-## Issue 9. CloudFormation Config 순환 의존성 — boto3 순차 생성으로 전환
+## Issue 8. CloudFormation Config 순환 의존성 — boto3 순차 생성으로 전환
  
 ### 🛑 증상
  
