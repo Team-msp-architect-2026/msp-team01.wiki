@@ -462,3 +462,213 @@ INFO: Uvicorn running on http://0.0.0.0:8000
 
 - **RDS 마이그레이션은 ECS 컨테이너에서 실행되어야 합니다**: 로컬 postgres 검증은 마이그레이션 파일의 정합성을 확인하는 것이고, 실제 RDS 반영은 ECS 컨테이너가 담당합니다. 프로젝트 초기부터 Dockerfile CMD에 `alembic upgrade head &&`를 포함해두어야 합니다.
 - **배포 체크리스트에 CloudWatch 마이그레이션 로그 확인 추가**: 배포 완료 후 `Running upgrade` 로그가 찍혔는지 반드시 확인합니다. 로그가 없으면 마이그레이션이 실행되지 않은 것입니다.
+
+---
+
+## Issue 7. 크로스 계정 전환 시 파이프라인 전 구간 연쇄 장애
+ 
+### 🛑 증상
+ 
+플랫폼 계정(611058323802) 단독 테스트에서는 정상 동작하던 CraftOps → CoreOps → MirrorOps 전 파이프라인이, 사용자 계정(977237814885) 크로스 어카운트 구조로 전환하면서 7건의 장애가 연쇄 발생.
+ 
+**A — GCP Terraform validate 실패**
+```
+Error: Reference to undeclared resource "default_vpc"
+Error: Invalid value for "ip_cidr_range": empty string
+```
+ 
+**B — Skopeo ECR 이미지 복사 실패**
+```
+name unknown: The repository with name 'autoops-sample-app'
+does not exist in the registry with id '977237814885'
+```
+ 
+**C — RDS Export KMS 키 오류**
+```
+InvalidParameterValue: The KMS key alias/aws/rds isn't a
+customer managed key, only customer managed keys are allowed.
+```
+ 
+**D — RDS Export IAM 권한 오류**
+```
+IamRoleMissingPermissions: The IAM role AutoOpsRDSExportRole
+isn't authorized to call s3:GetBucketLocation on autoops-dr-packages
+```
+ 
+**E — GCP Firewall terraform apply 실패**
+```
+Invalid value for field 'resource.sourceRanges[0]': 'sg-0242b769b1ef72fab'.
+Must be a CIDR address range.
+```
+ 
+**F — EventBridge RDS 스냅샷 Rule FailedInvocations**
+```
+CloudWatch: FailedInvocations Count=1 (autoops-rds-snapshot-complete)
+```
+ 
+**G — failover-runner entrypoint.sh 문법 오류**
+```
+/entrypoint.sh: line 108: syntax error: unexpected end of file
+from 'if' command on line 93
+```
+ 
+---
+ 
+### 🕵️ 원인
+ 
+플랫폼 계정 단독 테스트에서는 계정 경계가 없어 권한·리소스 참조 문제가 전부 숨겨져 있었음. 크로스 계정 전환 시 복합적 원인이 동시에 표면화됨.
+ 
+| 장애 | 원인 |
+|---|---|
+| A | `mapper.py`에서 boto3 `Tags`를 list 아닌 dict로 가정 → `_vpc_ref()`가 항상 `"default_vpc"` 참조. VPC/Subnet 필드명을 camelCase로 조회했으나 실제 boto3 응답은 PascalCase |
+| B | `dr_packager.py`에서 ECR URI를 사용자 계정 ID로 계산. 샘플 이미지는 플랫폼 ECR에만 존재 |
+| C | `sqs_worker.py`의 `kms_key_id = "alias/aws/rds"`. AWS 관리형 키는 `StartExportTask` 불가 (AWS 정책) |
+| D | IAM 정책 + S3 버킷 정책 양쪽 모두에 권한을 명시해야 하는 크로스 계정 특성. `AutoOpsRDSExportRole`이 IAM 정책과 S3 버킷 정책 양쪽에서 누락 |
+| E | AWS SecurityGroup이 다른 SG를 inbound 소스로 참조(`sg-xxx`)할 수 있으나 GCP Firewall은 CIDR만 허용. `mapper.py`가 SG ID를 그대로 `source_ranges`에 삽입 |
+| F | CF 스택으로 생성된 `AutoOpsDriftEventRole`의 `AllowSQSSend` 정책에 `autoops-mirrorops-trigger` ARN이 누락. 구버전 스택으로 생성된 계정이었음 |
+| G | `entrypoint.sh`의 destroy 분기 `if [ "${ACTION}" = "destroy" ]` 블록의 `fi` 누락. 실패 시 백엔드 콜백 코드도 없었음 |
+ 
+---
+ 
+### 🛠️ 해결
+ 
+**A — mapper.py 수정**
+```python
+# list/dict tags 모두 처리하는 헬퍼 추가
+def _get_name_tag(cfg: dict) -> str:
+    tags = cfg.get("tags") or cfg.get("Tags") or []
+    if isinstance(tags, list):
+        for t in tags:
+            if t.get("Key") == "Name":
+                return t.get("Value", "")
+    elif isinstance(tags, dict):
+        return tags.get("Name", "")
+    return ""
+ 
+# PascalCase 우선 조회 + 폴백
+vpc_id = cfg.get("VpcId") or cfg.get("vpcId", "")
+cidr   = cfg.get("CidrBlock") or cfg.get("cidrBlock", "")
+ 
+# Firewall source_ranges SG/PL ID 필터링 (E번 동시 해결)
+cidr_ranges = [
+    r for r in raw_ranges
+    if r and not r.startswith("sg-") and not r.startswith("pl-")
+] or ["0.0.0.0/0"]
+```
+ 
+**B — dr_packager.py ECR URI 플랫폼 계정 고정**
+```python
+ecr_uri = "611058323802.dkr.ecr.us-west-2.amazonaws.com/autoops-sample-app:latest"
+```
+ 
+**C — sqs_worker.py KMS 키 CMK로 수정**
+```python
+kms_key_id = "alias/autoops-rds-export"  # 사용자 계정 CMK
+```
+CF 스택에 `AutoOpsRDSExportKMSKey` 리소스 추가 → 계정 연동 시 자동 생성
+ 
+**D — IAM 정책 + S3 버킷 정책 양쪽 수정**
+```python
+# AutoOpsRDSExportRole IAM 정책 (CF 스택)
+"Action": ["s3:PutObject","s3:GetObject","s3:ListBucket",
+           "s3:DeleteObject","s3:GetBucketLocation"]
+ 
+# autoops-dr-packages S3 버킷 정책 (accounts.py 섹션 10)
+"Principal": {"AWS": [autoops_role_arn, rds_export_role_arn]},
+"Action": [..., "s3:GetBucketLocation"]
+```
+ 
+**F — CF 스택 AutoOpsDriftEventRole 정책에 두 SQS ARN 추가**
+```yaml
+PolicyDocument:
+  Statement:
+    - Action: sqs:SendMessage
+      Resource:
+        - !Ref PlatformDriftSQSArn
+        - !Ref PlatformMirrorOpsSQSArn
+```
+ 
+**G — failover-runner/entrypoint.sh 전체 재작성**
+```bash
+if [ "${TF_EXIT}" -eq 0 ]; then
+    if [ "${ACTION}" = "destroy" ]; then
+        # destroy 성공 콜백
+    else
+        # apply 성공 콜백
+    fi
+else
+    # 실패 콜백 (신규 추가)
+    curl ... -d '{"status":"failed"}'
+fi
+```
+ 
+---
+ 
+### 💡 교훈
+ 
+- **계정 경계 테스트 필수**: 플랫폼 계정 단독 테스트로는 크로스 계정 권한·리소스 참조 문제가 전혀 드러나지 않음. 초기부터 사용자 계정 분리 테스트를 병행하는 것이 원칙
+- **IAM 정책은 양쪽 모두**: 크로스 계정 S3 접근 시 IAM 정책과 버킷 정책 양쪽에 동시 명시 필요. 한쪽만 있으면 `AccessDenied`
+- **boto3 응답 필드명**: EC2는 PascalCase, 서비스마다 일관성이 없어 실제 API 응답 기준으로 필드명 확인 필수
+- **KMS**: RDS Export는 Customer Managed Key 필수. `alias/aws/rds` 등 AWS 관리형 키 사용 불가 (AWS 정책)
+- **CF 스택 업데이트**: 기존 스택은 템플릿 변경 시 자동 반영 안 됨. `update-stack` 명시적 실행 또는 신규 계정 연동으로만 최신 버전 적용
+---
+ 
+## Issue 9. CloudFormation Config 순환 의존성 — boto3 순차 생성으로 전환
+ 
+### 🛑 증상
+ 
+`autoops-role.yaml` CF 스택에 AWS Config 관련 리소스를 추가하자 스택 생성 시 `CREATE_FAILED` 반환.
+ 
+```
+CloudFormation: CREATE_FAILED
+Resource handler returned message:
+"Circular dependency between resources detected"
+```
+ 
+### 🕵️ 원인
+ 
+CF 스택에 ConfigRecorder, AutoOpsConfigRole, S3 버킷을 한 번에 정의하면 세 리소스 간 순환 의존성 발생.
+ 
+```
+ConfigRecorder → AutoOpsConfigRole 필요
+AutoOpsConfigRole → S3 버킷 정책 필요
+S3 버킷 정책 → ConfigRecorder ARN 필요
+```
+ 
+CF는 리소스 생성 순서를 의존성 기반으로 결정하는데, 이 구조에서는 어떤 순서로도 생성이 불가능해 스택 자체가 `CREATE_FAILED` 처리됨.
+ 
+### 🛠️ 해결
+ 
+Config 관련 리소스 전체를 CF 스택에서 제거 → `accounts.py` `_setup_config_and_drift()`로 이관. boto3로 순차 생성:
+ 
+```python
+# 1. S3 버킷 먼저 생성
+s3.create_bucket(Bucket=f"autoops-config-{aws_account_id}", ...)
+ 
+# 2. ConfigRole 생성
+iam.create_role(RoleName="AutoOpsConfigRole", ...)
+ 
+# 3. ConfigRecorder 생성 (Role ARN 참조 가능)
+config.put_configuration_recorder(...)
+ 
+# 4. DeliveryChannel 생성 (S3 버킷 참조 가능)
+config.put_delivery_channel(...)
+ 
+# 5. Recording 즉시 시작
+config.start_configuration_recorder(...)
+```
+ 
+계정 연동(`POST /api/accounts/connect`) 시점에 즉시 실행되므로 배포 완료 직후부터 Drift 감지 동작.
+ 
+**CF 스택 / accounts.py 역할 분리 원칙 확립**
+ 
+| 구분 | 담당 리소스 |
+|---|---|
+| CF 스택 | AssumeRole 없이 생성 가능한 사용자 계정 부트스트랩 리소스 (AutoOpsRole, KMS Key, EventBridge Rule 등) |
+| accounts.py | Config 관련 리소스 (순환 의존성) + 플랫폼 계정 리소스 정책 업데이트 (SQS/S3 정책) |
+ 
+### 💡 교훈
+ 
+- CF 스택은 리소스 간 순환 의존성이 없고, AssumeRole 없이 생성 가능한 것만 포함
+- 리소스 간 순환 의존성이 있거나 플랫폼 계정 리소스를 함께 건드려야 하는 경우 → boto3 순차 생성으로 분리
+- Config Recording은 계정 연동 시점에 즉시 시작해야 CraftOps 배포 완료 직후부터 Drift 감지 가능하므로 `accounts.py`에서 처리하는 것이 구조적으로도 적합
