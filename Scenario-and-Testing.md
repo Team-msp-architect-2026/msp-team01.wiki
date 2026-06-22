@@ -22,6 +22,7 @@ B2B 구독 SaaS를 운영하는 스타트업. 창업 8개월 차, 개발팀 6명
 ```
 
 > 📸 : 자연어 입력 및 의존성 가이드 관련 화면
+
 <img width="546" height="760" alt="image" src="https://github.com/user-attachments/assets/df92945a-731a-4ed2-a576-f6989b745010" />
 <br>
 <img width="800" height="400" alt="1" src="https://github.com/user-attachments/assets/cab85578-beb8-4269-9e40-4933e86e6f3b" />
@@ -48,7 +49,8 @@ B2B 구독 SaaS를 운영하는 스타트업. 창업 8개월 차, 개발팀 6명
 
 사용자가 결과를 확인하고 배포를 승인한다.
 
-> 📸 **화면 삽입**: 보안 스캔 / 비용 예측 / Terraform Plan 관련 화면
+> 📸 보안 스캔 / 비용 예측 / Terraform Plan 관련 화면
+
 <img width="881" height="878" alt="image" src="https://github.com/user-attachments/assets/494cd437-9a58-4b40-876f-6bb02ba44f5f" />
 <img width="905" height="611" alt="image" src="https://github.com/user-attachments/assets/efc87835-41df-4aa9-a425-28be52582b87" />
 
@@ -70,7 +72,8 @@ AWS 21개 리소스 배포 완료
 
 배포 완료 시 `EventBridge InfraDeploymentCompleted` 이벤트가 발행된다.
 
-> 📸 **화면 삽입 **: 배포 중 로그 스트리밍 / 배포 완료 관련 화면
+> 📸 배포 중 로그 스트리밍 / 배포 완료 관련 화면
+
 <img width="885" height="747" alt="image" src="https://github.com/user-attachments/assets/d58e3da7-bf02-4cd9-a66f-85c216020c85" />
 
 <img width="940" height="553" alt="image" src="https://github.com/user-attachments/assets/2f82603c-f281-4f2b-b0b9-9a34484865da" />
@@ -81,8 +84,10 @@ AWS 21개 리소스 배포 완료
 
 배포 완료 이벤트를 수신하면 Bedrock Claude Sonnet이 리소스 목록을 분석하여 Mermaid 다이어그램과 한국어 설명을 자동 생성한다. 결과는 대시보드 아키텍처 탭에 렌더링된다.
 
-> 📸 **화면 삽입**: 아키텍처 다이어그램 자동 생성 관련 화면
+> 📸 아키텍처 다이어그램 자동 생성 관련 화면
+
 <img width="929" height="344" alt="image" src="https://github.com/user-attachments/assets/6bb0c108-ab8e-4f33-bd8c-809bb182ebc0" />
+
 ---
 
 ### Step 5 — GCP DR Package 자동 구성 (MirrorOps)
@@ -105,7 +110,8 @@ EventBridge 이벤트를 수신한 MirrorOps가 즉시 DR 패키지 구성을 �
 
 GCP에 상시 리소스를 운영하지 않는 **Warm Standby** 전략으로 비용을 절감하면서 DR Package를 상시 최신 상태로 유지한다.
 
-> 📸 **화면 삽입**: MirrorOps DR Package 구성 관련 화면
+> 📸 MirrorOps DR Package 구성 관련 화면
+
 <img width="982" height="947" alt="image" src="https://github.com/user-attachments/assets/63647fd5-d8cb-4eba-b139-e37859c90693" />
 
 ---
@@ -123,7 +129,8 @@ GCP에 상시 리소스를 운영하지 않는 **Warm Standby** 전략으로 비
 
 팀원이 AWS 콘솔에서 보안그룹을 직접 수정해도 즉시 감지하여 알림을 발송한다.
 
-> 📸 **화면 삽입 예정**: Drift 감지 및 Slack 알림 / Audit Log 관련 화면
+> 📸 Drift 감지 및 Slack 알림 / Audit Log 관련 화면
+
 <img width="920" height="922" alt="image" src="https://github.com/user-attachments/assets/1c7a659a-e2c7-451d-ade2-43fa32104172" />
 <br>
 <img width="743" height="881" alt="image" src="https://github.com/user-attachments/assets/0a531bf9-038e-451f-87f0-99b2995ba31e" />
