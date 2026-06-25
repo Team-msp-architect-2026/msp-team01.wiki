@@ -14,7 +14,7 @@ E2E 검증(Epic 08) 기준으로 RTO 12~13분을 실측했으며, Warm Standby �
 
 ## KPT 회고
 
-### ✅ Keep — 잘한 것
+### ✅ Keep
 
 - **단일 파이프라인 완결성**
   - 자연어 입력 → AWS 배포 → GCP DR → Drift 감지까지 인터럽트 없는 E2E 흐름을 실제로 구현했다.
@@ -33,7 +33,7 @@ E2E 검증(Epic 08) 기준으로 RTO 12~13분을 실측했으며, Warm Standby �
 
 ---
 
-### ⚠️ Problem — 아쉬운 것
+### ⚠️ Problem
 
 - **동시 배포 부하 검증 미비**
   - 플랫폼 계정 1개 + 사용자 계정 N개 구조에서, 실제 다수 사용자 동시 배포 시 Ephemeral ECS Task 동시 실행 제어·상태 격리에 대한 부하 검증은 수행하지 못했다.
@@ -46,7 +46,7 @@ E2E 검증(Epic 08) 기준으로 RTO 12~13분을 실측했으며, Warm Standby �
 
 ---
 
-### 🔁 Try — 다음엔 이렇게
+### 🔁 Try
 
 - **Terraform State 자동 롤백**
   - 배포 실패 시 `terraform destroy` 또는 이전 State로 복원하는 자동화 핸들러를 Ephemeral Task 종료 훅에 추가한다.
